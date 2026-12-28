@@ -85,7 +85,7 @@ func New(label string, sources []Source, onError func(path string, err error)) (
 func (t *Tree) addSource(s Source) error {
 	top := `\` + s.Name
 	if t.byPath[winfsp.Fold(top)] != nil {
-		return problem.Errorf("The backup holds two folders named %q.", s.Name).WithRemedy("Open them one at a time.")
+		return problem.Errorf("The backup holds two folders named %s.", problem.Path(s.Name)).WithRemedy("Open them one at a time.")
 	}
 	t.attach(top, winfsp.Info{Dir: true, Created: s.Created, Written: s.Created})
 	var base map[string]*manifest.Entry

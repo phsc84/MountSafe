@@ -27,6 +27,9 @@ func (a *app) browse() {
 	if ok {
 		a.state.Dir, a.state.ConfigErr = dir, nil
 		a.state.Runs, a.state.Selected = nil, -1
+		if a.state.Work == screen.Listing {
+			a.state.Work = screen.Idle // the other directory's list isn't waited for
+		}
 		a.list()
 	}
 }
@@ -36,13 +39,17 @@ func (a *app) list() {
 	if a.state.Dir == "" || a.state.Work != screen.Idle || a.open != nil {
 		return
 	}
-	dir := a.state.Dir
+	a.listing++
+	this, dir := a.listing, a.state.Dir
 	before, had := a.selected()
 	a.state.Work, a.state.ListErr = screen.Listing, nil
 	a.refresh()
 	a.work(func() func() {
 		runs, err := opening.List(dir)
 		return func() {
+			if this != a.listing {
+				return // the user has chosen another directory meanwhile
+			}
 			a.state.Work = screen.Idle
 			a.state.Runs, a.state.ListErr, a.state.Selected = runs, err, -1
 			for i, r := range runs {

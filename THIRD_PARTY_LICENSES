@@ -1,8 +1,8 @@
-Third-party code in RestoreSafe
-===============================
+Third-party code in MountSafe
+=============================
 
-RestoreSafe is licensed under the GNU General Public License v3.0 (LICENSE).
-RestoreSafe.exe includes the following third-party code. The licence texts of
+MountSafe is licensed under the GNU General Public License v3.0 (LICENSE).
+MountSafe.exe includes the following third-party code. The licence texts of
 all Go modules, as built, and of Go itself are in licenses/Go-modules.txt of a
 release (made by "go tool licences").
 
@@ -13,16 +13,32 @@ built.
 Go modules
 ----------
 github.com/phsc84/safekit           GPL-3.0, the window toolkit, shared with
-                                    TidySafe and DeskSafe
+                                    RestoreSafe, TidySafe and DeskSafe
 go.yaml.in/yaml/v4                  MIT and Apache License 2.0
 golang.org/x/crypto                 BSD 3-Clause, Copyright the Go Authors
 golang.org/x/sys                    BSD 3-Clause, Copyright the Go Authors
 
 
+RestoreSafe
+-----------
+Used for: reading backups. internal/restoresafe is a copy of its code.
+Source:   https://github.com/phsc84/RestoreSafe
+Licence:  GPL-3.0, the same as that of MountSafe (LICENSE)
+
+
+WinFsp
+------
+WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
+Used for: showing the drive. MountSafe calls it; it is not part of MountSafe,
+          and the user installs it from its own page.
+Source:   https://github.com/winfsp/winfsp
+Licence:  GPL-3.0 with an exception for free software
+
+
 SecLists (a part of its list of common passwords)
 -------------------------------------------------
 Used for: refusing new passwords that are easy to guess
-File:     internal/security/password/common.txt
+File:     internal/restoresafe/security/password/common.txt
 Source:   https://github.com/danielmiessler/SecLists
 
 MIT License

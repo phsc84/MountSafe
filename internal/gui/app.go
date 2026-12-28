@@ -64,6 +64,9 @@ type app struct {
 	open   *openBackup
 	// closing is set when the window closes as soon as the work is done.
 	closing bool
+	// listing counts the readings of the backup directory; only the last
+	// one counts.
+	listing int
 
 	mu     sync.Mutex
 	done   []func()          // what goes on after the workers
@@ -243,6 +246,11 @@ func (a *app) worked() {
 	for _, f := range done {
 		f()
 	}
+	a.closeIfDone()
+}
+
+// closeIfDone closes the window once nothing is open or under way any more.
+func (a *app) closeIfDone() {
 	if a.closing && a.state.Work == screen.Idle && a.open == nil {
 		win32.DestroyWindow(a.hwnd)
 	}
@@ -250,18 +258,8 @@ func (a *app) worked() {
 
 func (a *app) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) uintptr {
 	switch msg {
-	case msgWorked:
-		a.worked()
-	case msgQuestion:
-		if a.run != nil {
-			a.run.bridge.ShowNext()
-		}
-	case msgFailed:
-		if a.open != nil {
-			a.refresh()
-		}
-	case msgLost:
-		a.lost()
+	case msgWorked, msgQuestion, msgFailed, msgLost:
+		a.heard(msg)
 	case win32.WM_GETMINMAXINFO:
 		s := widget.Scale(win32.DpiForWindow(hwnd))
 		r := win32.WindowRectForClient(win32.Rect{Right: s.Px(windowMinWidth), Bottom: s.Px(windowMinHeight)}, windowStyle, windowExStyle, uint32(s))
@@ -282,14 +280,7 @@ func (a *app) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) uintp
 			a.refresh()
 		}
 	case win32.WM_COMMAND: // Enter and Esc, from the dialog manager
-		switch win32.LoWord(wparam) {
-		case win32.IDOK:
-			if a.open == nil && a.choose.shown.CanOpen {
-				a.openChosen()
-			}
-		case win32.IDCANCEL:
-			a.cancel()
-		}
+		a.key(win32.LoWord(wparam))
 	case win32.WM_CLOSE:
 		a.close()
 	case win32.WM_DESTROY:
@@ -301,7 +292,37 @@ func (a *app) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) uintp
 	return 0
 }
 
-// paletteChanged follows a change between light, dark and high contrast.
+// heard handles the messages other goroutines of MountSafe send.
+func (a *app) heard(msg uint32) {
+	switch msg {
+	case msgWorked:
+		a.worked()
+	case msgQuestion:
+		if a.run != nil {
+			a.run.bridge.ShowNext()
+		}
+	case msgFailed:
+		if a.open != nil {
+			a.refresh()
+		}
+	case msgLost:
+		a.lost()
+	}
+}
+
+// key handles Enter and Esc.
+func (a *app) key(id uint16) {
+	switch id {
+	case win32.IDOK:
+		if a.open == nil && a.choose.shown.CanOpen {
+			a.openChosen()
+		}
+	case win32.IDCANCEL:
+		a.cancel()
+	}
+}
+
+// paletteChanged follows a change between light and high contrast.
 func (a *app) paletteChanged() {
 	if a.theme == nil || widget.CurrentPalette() == a.theme.Palette {
 		return
@@ -318,6 +339,7 @@ func (a *app) close() {
 	case a.open != nil && a.state.Work == screen.Idle:
 		if a.closeBackup() {
 			a.closing = true
+			a.closeIfDone()
 		}
 	case a.state.Work == screen.Opening, a.state.Work == screen.Cancelling, a.state.Work == screen.Closing:
 		a.closing = true

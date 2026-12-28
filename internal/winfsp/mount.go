@@ -111,8 +111,8 @@ func (d *Drive) Close() {
 }
 
 func (d *Drive) release() {
+	drives.Delete(d.handle)                  // first, as the next drive may get the same handle
 	syscall.SyscallN(d.lib.remove, d.handle) //nolint:errcheck // returns nothing
-	drives.Delete(d.handle)
 	d.pin.Unpin()
 }
 

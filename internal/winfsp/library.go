@@ -85,6 +85,19 @@ func load() (*library, error) {
 	if err != nil {
 		return nil, fmt.Errorf("WinFsp can't be loaded: %w", err)
 	}
+	lib, err := functions(dll)
+	if err != nil {
+		// Else the user couldn't replace the DLL with a newer one, and this
+		// program would go on seeing the old one.
+		windows.FreeLibrary(dll) //nolint:errcheck
+		return nil, err
+	}
+	loaded = lib
+	return lib, nil
+}
+
+// functions finds what MountSafe calls in the DLL, if its version will do.
+func functions(dll windows.Handle) (*library, error) {
 	version, err := windows.GetProcAddress(dll, "FspVersion")
 	if err != nil {
 		return nil, fmt.Errorf("WinFsp can't be used: %w", err)
@@ -112,7 +125,6 @@ func load() (*library, error) {
 			return nil, fmt.Errorf("WinFsp can't be used: %w", err)
 		}
 	}
-	loaded = lib
 	return lib, nil
 }
 

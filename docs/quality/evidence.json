@@ -1,5 +1,7 @@
 {
-  "reviews": [],
+  "reviews": [
+    {"date": "2026-12-29", "what": "First full review of the critical packages, before the owner tests", "serious": 0, "items": "An unusable WinFsp stayed loaded and could not be updated (fixed, not serious)"}
+  ],
   "realUseSince": "",
   "defects": [],
   "checklist": {"file": "docs/GUIDE-test.md", "passed": ""},

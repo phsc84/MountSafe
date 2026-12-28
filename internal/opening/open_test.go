@@ -706,3 +706,77 @@ func TestCancelledOpening(t *testing.T) {
 		}
 	}
 }
+
+// TestAnotherFullBackup: a differential isn't combined with a full backup it
+// wasn't made from, even if that has the same name and keys.
+func TestAnotherFullBackup(t *testing.T) {
+	t.Parallel()
+	s := newSource(t)
+	if _, err := job.DeleteParts(s.parts(t, s.full)); err != nil {
+		t.Fatal(err)
+	}
+	testutil.WriteFullSet(t, s.dir, s.backups, s.full, s.ks, s.master)
+	_, err := s.open(t, right(), s.diff)
+	if err == nil || !strings.Contains(err.Error(), "isn't the one differential 1 was made from") {
+		t.Fatalf("got %v", err)
+	}
+	testutil.CheckMessage(t, err)
+
+	// One with other keys.
+	if _, err := job.DeleteParts(s.parts(t, s.full)); err != nil {
+		t.Fatal(err)
+	}
+	ks, master := testutil.NewPasswordKeySet(t, []byte(password))
+	testutil.WriteFullSet(t, s.dir, s.backups, s.full, ks, master)
+	if _, err := s.open(t, right(), s.diff); err == nil {
+		t.Error("a full backup with other keys is used")
+	}
+	for _, e := range []naming.BackupEntry{s.full, s.diff} {
+		if _, err := job.DeleteParts(s.parts(t, e)); err != nil {
+			t.Errorf("%s stayed open: %v", e, err)
+		}
+	}
+}
+
+// TestDamagedList: without its file list, or that of its full backup, a
+// backup doesn't open at all.
+func TestDamagedList(t *testing.T) {
+	t.Parallel()
+	s := newSource(t)
+	parts := s.parts(t, s.full)
+	set, err := container.Open(parts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := set.Trailer.ManifestOffset + set.Trailer.ManifestLength/2
+	set.Close()
+	f, err := os.OpenFile(parts[at>>20], os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := make([]byte, 1)
+	f.ReadAt(one, at%(1<<20))                 //nolint:errcheck
+	f.WriteAt([]byte{one[0] ^ 1}, at%(1<<20)) //nolint:errcheck
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.open(t, right(), s.full); !errors.Is(err, cryptox.ErrCorrupted) {
+		t.Errorf("the full backup: %v", err)
+	}
+	_, err = s.open(t, right(), s.diff)
+	if !errors.Is(err, cryptox.ErrCorrupted) || !strings.Contains(err.Error(), "The full backup of 2026-10-01 can't be used") {
+		t.Fatalf("the differential: %v", err)
+	}
+	testutil.CheckMessage(t, err)
+}
+
+// TestSameFolderTwice: two sets of one folder have no place side by side.
+func TestSameFolderTwice(t *testing.T) {
+	t.Parallel()
+	s := newSource(t)
+	_, err := s.open(t, right(), s.full, s.diff)
+	if err == nil {
+		t.Fatal("both were opened")
+	}
+	testutil.CheckMessage(t, err)
+}

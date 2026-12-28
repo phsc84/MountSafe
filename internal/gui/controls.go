@@ -30,6 +30,12 @@ func buttonWidth(t *widget.Theme, h win32.HWND) int32 {
 	return max(w+t.Scale.Px(buttonPadding), t.Scale.Px(minButtonWidth))
 }
 
+// linkWidth is the width of a link for its text.
+func linkWidth(t *widget.Theme, text string) int32 {
+	w, _ := t.Fonts.Measure(text, widget.TextBody)
+	return w + t.Scale.Px(2*widget.LinkPadding+2)
+}
+
 // newList creates a list with columns on the panel.
 func newList(t *widget.Theme, p *widget.Panel, id uintptr, name string, columns []string, right int, style uint32) win32.HWND {
 	h, err := win32.CreateWindow(0, win32.WC_LISTVIEW, "", win32.WS_CHILD|win32.WS_VISIBLE|win32.WS_TABSTOP|win32.WS_BORDER|

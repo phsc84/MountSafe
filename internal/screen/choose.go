@@ -87,30 +87,11 @@ func ChooseOf(s State, now time.Time) Choose {
 	if c.Dir == "" {
 		c.Dir = noDirectory
 	}
-	if s.Driver != nil {
-		c.Notices = append(c.Notices, Notice{driverText(s.Driver), view.ToneError, view.GlyphError})
-		c.Download = true
-	}
-	if s.ConfigErr != nil {
-		c.Notices = append(c.Notices, Notice{fmt.Sprintf(configFailed, view.ErrorText(s.ConfigErr)), view.ToneWarning, view.GlyphWarning})
-	}
-	if s.ListErr != nil {
-		c.Notices = append(c.Notices, Notice{view.ErrorText(s.ListErr), view.ToneError, view.GlyphError})
-	}
-	if s.OpenErr != nil && !busy {
-		c.Notices = append(c.Notices, Notice{view.ErrorText(s.OpenErr), view.ToneError, view.GlyphError})
-	}
+	c.Download, c.Notices = s.Driver != nil, notices(s, busy)
 	for _, r := range s.Runs {
 		c.Runs = append(c.Runs, runRow(r, now))
 	}
-	switch {
-	case s.Dir == "":
-		c.Empty = chooseDirectory
-	case s.Work == Listing && len(s.Runs) == 0:
-		c.Empty = reading
-	case s.ListErr == nil && len(s.Runs) == 0:
-		c.Empty = noBackups
-	}
+	c.Empty = empty(s)
 	ticked := 0
 	if s.Selected >= 0 && s.Selected < len(s.Runs) {
 		for _, set := range s.Runs[s.Selected].Sets {
@@ -125,6 +106,36 @@ func ChooseOf(s State, now time.Time) Choose {
 	c.Status = status(s, c.Folders, ticked)
 	c.CanOpen = c.Status.Text == "" && ticked > 0 && s.Driver == nil
 	return c
+}
+
+// notices are the problems shown at the top of the page.
+func notices(s State, busy bool) (list []Notice) {
+	if s.Driver != nil {
+		list = append(list, Notice{driverText(s.Driver), view.ToneError, view.GlyphError})
+	}
+	if s.ConfigErr != nil {
+		list = append(list, Notice{fmt.Sprintf(configFailed, view.ErrorText(s.ConfigErr)), view.ToneWarning, view.GlyphWarning})
+	}
+	if s.ListErr != nil {
+		list = append(list, Notice{view.ErrorText(s.ListErr), view.ToneError, view.GlyphError})
+	}
+	if s.OpenErr != nil && !busy {
+		list = append(list, Notice{view.ErrorText(s.OpenErr), view.ToneError, view.GlyphError})
+	}
+	return list
+}
+
+// empty says why the list of backups is empty.
+func empty(s State) string {
+	switch {
+	case s.Dir == "":
+		return chooseDirectory
+	case s.Work == Listing && len(s.Runs) == 0:
+		return reading
+	case s.ListErr == nil && len(s.Runs) == 0:
+		return noBackups
+	}
+	return ""
 }
 
 // status says what goes on, or why the chosen backup can't be opened.
