@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/phsc84/RestoreSafe",
+  "release": "",
+  "commit": "f24557698d4952417eb00014660140b12ba3f521",
+  "root": ["embed.go", "config-SAMPLE.yaml"],
+  "packages": [
+    "problem", "fsx", "buildinfo", "logging", "config",
+    "security/cryptox", "security/password", "security/recovery", "security/yubikey",
+    "format/archive", "format/catalog", "format/container", "format/manifest", "format/naming", "format/setwriter",
+    "format/testdata",
+    "workflow/interact", "workflow/job", "workflow/keycheck", "workflow/plan", "workflow/health",
+    "workflow/unlock", "workflow/restorepoint", "workflow/backup", "workflow/restore",
+    "gui/flow", "gui/view",
+    "testutil"
+  ],
+  "files": {},
+  "replace": {
+    "internal/config/config_test.go": [["filepath.Join(\"..\", \"..\", \"config-SAMPLE.yaml\")", "filepath.Join(\"..\", \"config-SAMPLE.yaml\")"]],
+    "internal/config/fuzz_test.go": [["filepath.Join(\"..\", \"..\", \"config-SAMPLE.yaml\")", "filepath.Join(\"..\", \"config-SAMPLE.yaml\")"]],
+    "internal/config/keys_test.go": [["filepath.Join(\"..\", \"..\", \"config-SAMPLE.yaml\")", "filepath.Join(\"..\", \"config-SAMPLE.yaml\")"]],
+    "internal/security/password/password_test.go": [["filepath.Join(\"..\", \"..\", \"..\", \"THIRD_PARTY_LICENSES\")", "filepath.Join(\"..\", \"..\", \"..\", \"..\", \"THIRD_PARTY_LICENSES\")"]]
+  }
+}

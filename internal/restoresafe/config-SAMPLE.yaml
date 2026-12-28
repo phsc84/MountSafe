@@ -1,0 +1,154 @@
+# RestoreSafe configuration file
+# Place this file in the same directory as RestoreSafe.exe.
+
+# Source directories to back up.
+# Paths may be absolute or relative to RestoreSafe.exe.
+# On Windows, prefer forward slashes in YAML paths (C:/Users/...) to avoid escape issues.
+source_directories:
+  - "C:/Users/Username/Documents"
+  - "C:/Users/Username/Pictures"
+
+# Destination directory for encrypted backup files.
+# Path may be absolute or relative to RestoreSafe.exe.
+backup_directory: "C:/Backup"
+
+# Maximum size of each split file (in MB).
+# Default: 4096 MB (= 4 GB)
+split_size_mb: 4096
+
+# Retention: number of backup chains to keep per source directory. A chain is a
+# full backup plus the differential backups based on it; it is always deleted as a
+# whole, so a full backup is never deleted while a kept differential needs it.
+# 0 = keep all backups (no automatic cleanup). Any other value must be 2 or more:
+# RestoreSafe deletes old chains right after a new backup, and if the backup
+# disk or NAS loses power at that moment, the new backup can be damaged. The
+# second chain is then the backup you can still restore. A 1 is used as 2.
+retention_keep: 3
+
+# Differential backups store only the files that are new or changed since the
+# last full backup. RestoreSafe decides automatically between full and
+# differential and shows the decision in the backup plan before the backup
+# starts; click "Full backup instead" there to force a full backup.
+differential:
+  # false = every backup is a full backup. Default: true
+  enabled: true
+  # Create a new full backup when the latest full backup is this many days old.
+  # Default: 30  |  Minimum: 1  |  Maximum: 365
+  full_backup_interval_days: 30
+  # Create a new full backup when the latest differential has reached this
+  # percentage of the full backup's size (differentials grow over time, because
+  # each one contains all changes since the full backup).
+  # Default: 50  |  Minimum: 1  |  Maximum: 100
+  max_size_percent: 50
+  # Number of differential backups kept per chain; older ones are deleted first.
+  # Each differential needs only its full backup, so deleting older ones never
+  # affects newer ones. The newest differential is always kept.
+  # 0 = keep all differentials (default)
+  retention_keep_differentials: 0
+
+# Files and directories to leave out of every backup (case-insensitive).
+#   "*.tmp"           name pattern: matches at any depth
+#   "node_modules"    a directory name: skipped with everything inside
+#   "/Cache"          starts with "/" or contains "/": path from the source directory root
+#   "logs/"           trailing "/": directories only
+# Wildcards: * (any characters), ? (one character), [abc] (one of a, b, c).
+# Default: none
+exclude: []
+#exclude:
+#  - "*.tmp"
+#  - "~$*"
+#  - "Thumbs.db"
+#  - "node_modules"
+
+# What to do when a file cannot be read (e.g. locked by another program):
+#   "fail" = abort the backup of that directory (default)
+#   "skip" = continue, list the file as a warning, and keep older backups
+#            of that directory until a backup without skipped files succeeds
+on_unreadable_file: "fail"
+
+# Log level: "info" (default) or "debug" (verbose output). "debug" also logs
+# I/O diagnostics of a backup: progress every 2 seconds, a warning when no data
+# moves for 10 seconds, write calls and the size of every part file. Use it
+# for storage troubleshooting.
+log_level: "info"
+
+# Verify the backup immediately after it is written.
+# Re-reads and decrypts the new .enc parts (no extra password/YubiKey prompt)
+# and checks every file against its checksum. For a differential backup, the
+# new and changed files are checked (its full backup was checked when it was
+# written). A failure is logged as a warning, the files are kept, and old
+# backups are not cleaned up. Adds roughly one decrypt pass per backup run.
+# Default: false
+verify_after_backup: false
+
+# Remind on the Create backup page when the newest backup, or the newest one
+# of a folder, is older than this many days. RestoreSafe checks it only while
+# it is open; it never runs in the background.
+# 0 = no reminder
+# Default: 7  |  Minimum: 0  |  Maximum: 365
+reminder_days: 7
+
+# Authentication mode.
+# 1 = Password only (default)
+# 2 = Password AND YubiKey FIDO2 hmac-secret (2FA)
+# 3 = YubiKey only, no password
+#     The YubiKey FIDO2 credential is the sole RestoreSafe authentication
+#     factor. No password is prompted during backup or restore.
+#     The YubiKey must support FIDO2 hmac-secret. If it has no FIDO2 PIN yet,
+#     Windows asks you to create one when the keys are created.
+authentication_mode: 1
+
+# Create a recovery code when new keys are created. The code alone restores
+# every backup made with those keys, even without password or YubiKey (also in
+# mode 2). Store it in a password manager or on paper, never next to your backups.
+# Modes 2 and 3 always create a recovery code, whatever this setting says, so a
+# lost or broken YubiKey doesn't lose your backups.
+# Default: false
+recovery_code: false
+
+# Minimum password length (in characters) when new keys are created. Passwords
+# that are easy to guess are refused whatever their length.
+# Default: 12  |  Minimum: 8  |  Maximum: 256
+password_min_length: 12
+
+# Argon2id key-derivation parameters, for new keys only.
+#
+# RestoreSafe uses Argon2id (RFC 9106) to derive the key that unlocks your backups
+# from your password (and/or YubiKey response or recovery code). Someone who has a
+# copy of your backups can guess passwords without limit; these parameters set what
+# every single guess costs them. You pay the same once per backup, restore or
+# verification: 5 to 7 seconds with the defaults on an ordinary PC.
+#
+# The values are stored in the keys when new keys are created, and a restore always
+# uses the stored values. Because RestoreSafe reuses your keys, changed values take
+# effect the next time new keys are created (first backup, or "New keys + full
+# backup…" in the Create backup window); existing backups are not affected.
+#
+# The defaults are right for PCs with 8 GB of memory and more.
+#
+#   argon2.time       — Passes over the memory. Raise it only when memory_mb can't
+#                       grow any further and a longer wait is fine.
+#                       Default: 2  |  Recommended: 1 to 10  |  Possible: 1 to 20
+#
+#   argon2.memory_mb  — Memory for one derivation, in MiB. This is the main
+#                       protection: every guess needs this much memory too, which
+#                       graphics cards and special hardware don't have thousands of
+#                       times over.
+#                       Default: 4096  |  Recommended: 4096 to 32768  |  Possible: 64 to 32768
+#                       New keys can use at most half of the memory of this PC.
+#                       IMPORTANT: every PC that restores needs this memory too, also
+#                       a replacement for a stolen or broken one. Raise it only when
+#                       all of them have at least twice as much.
+#
+#   argon2.threads    — Threads that fill the memory at the same time. They make
+#                       your wait shorter, not the attack harder. Also fixed in the
+#                       keys: a PC with fewer cores takes longer.
+#                       Default: 4  |  Recommended: 1 to 16  |  Possible: 1 to 255
+#
+# A value outside the recommended range is used, with a warning. With a value
+# outside the possible range, RestoreSafe creates no new keys; backups with the
+# current keys, restores and verifications go on.
+argon2:
+  time: 2
+  memory_mb: 4096
+  threads: 4

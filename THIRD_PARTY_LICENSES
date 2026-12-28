@@ -1,0 +1,48 @@
+Third-party code in RestoreSafe
+===============================
+
+RestoreSafe is licensed under the GNU General Public License v3.0 (LICENSE).
+RestoreSafe.exe includes the following third-party code. The licence texts of
+all Go modules, as built, and of Go itself are in licenses/Go-modules.txt of a
+release (made by "go tool licences").
+
+Each line of a module begins with its path; CI compares the list with what is
+built.
+
+
+Go modules
+----------
+github.com/phsc84/safekit           GPL-3.0, the window toolkit, shared with
+                                    TidySafe and DeskSafe
+go.yaml.in/yaml/v4                  MIT and Apache License 2.0
+golang.org/x/crypto                 BSD 3-Clause, Copyright the Go Authors
+golang.org/x/sys                    BSD 3-Clause, Copyright the Go Authors
+
+
+SecLists (a part of its list of common passwords)
+-------------------------------------------------
+Used for: refusing new passwords that are easy to guess
+File:     internal/security/password/common.txt
+Source:   https://github.com/danielmiessler/SecLists
+
+MIT License
+
+Copyright (c) 2018 Daniel Miessler
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
