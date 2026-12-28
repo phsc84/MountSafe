@@ -1,0 +1,16 @@
+{
+  "gate": "CI (`static`, `test`) on every push, required for `main`",
+  "targets": ["windows/amd64"],
+  "tools": {"staticcheck": "go tool", "govulncheck": "go tool", "deadcode": "go tool"},
+  "skip": ["internal/restoresafe"],
+  "profiles": ["gui"],
+  "support": ["tools", "internal/architecture", "internal/testdrive"],
+  "critical": [
+    "internal/blocks",
+    "internal/opening",
+    "internal/view",
+    "internal/winfsp"
+  ],
+  "deadcodeAllowed": "^internal/restoresafe/",
+  "exceptions": []
+}

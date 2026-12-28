@@ -1,0 +1,18 @@
+{
+  "reviews": [],
+  "realUseSince": "",
+  "defects": [],
+  "checklist": {"file": "docs/GUIDE-test.md", "passed": ""},
+  "operations": [
+    {"name": "Open a backup", "tests": {
+      "crash": "internal/winfsp TestKilled",
+      "disk full": "n/a: MountSafe writes nothing",
+      "drive missing": "internal/opening TestDriveGone",
+      "cancel": "internal/opening TestCancelledOpening"}},
+    {"name": "Read from the drive", "tests": {
+      "crash": "internal/winfsp TestKilled",
+      "disk full": "n/a: MountSafe writes nothing",
+      "drive missing": "internal/blocks TestLostConnection",
+      "cancel": "internal/winfsp TestCloseRemovesTheDrive"}}
+  ]
+}

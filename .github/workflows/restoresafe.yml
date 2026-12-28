@@ -1,0 +1,22 @@
+# Looks every week whether RestoreSafe has a newer release than the copy of its
+# code (docs/SPEC-mountsafe.md section 8). Then this check fails and GitHub
+# sends a mail: a backup in a new format would otherwise be the first sign.
+name: RestoreSafe
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go run ./tools/sync -latest

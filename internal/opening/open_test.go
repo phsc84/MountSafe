@@ -24,6 +24,7 @@ import (
 	"github.com/phsc84/mountsafe/internal/restoresafe/fsx"
 	"github.com/phsc84/mountsafe/internal/restoresafe/security/cryptox"
 	"github.com/phsc84/mountsafe/internal/restoresafe/testutil"
+	"github.com/phsc84/mountsafe/internal/restoresafe/testutil/drive"
 	"github.com/phsc84/mountsafe/internal/restoresafe/testutil/filelock"
 	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/interact"
 	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/job"
@@ -649,6 +650,59 @@ func TestWriteBackups(t *testing.T) {
 	for from, name := range map[string]string{s.backups: "backups", s.restore(t, s.master, s.diff): "restored"} {
 		if err := os.CopyFS(filepath.Join(to, name), os.DirFS(from)); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// TestDriveGone: a drive that is pulled out before a backup is opened gives
+// an error that says so, and leaves nothing open.
+func TestDriveGone(t *testing.T) {
+	t.Parallel()
+	s := newSource(t)
+	folder := s.backups
+	root, unplug := drive.Map(t, folder)
+	s.backups = root
+	if runs, err := List(root); err != nil || len(runs) != 2 {
+		t.Fatalf("%d runs, %v", len(runs), err)
+	}
+	unplug()
+	if _, err := List(root); err == nil {
+		t.Error("the list of a missing drive")
+	} else {
+		testutil.CheckMessage(t, err)
+	}
+	if _, err := s.open(t, right(), s.full); err == nil {
+		t.Error("a backup on a missing drive opens")
+	} else {
+		testutil.CheckMessage(t, err)
+	}
+}
+
+// cancelling answers the password and cancels the opening right after it.
+type cancelling struct {
+	*answers
+	cancel context.CancelFunc
+}
+
+func (c *cancelling) Password(q interact.SecretQuestion) ([]byte, error) {
+	c.cancel()
+	return c.answers.Password(q)
+}
+
+// TestCancelledOpening: an opening that is cancelled after the password
+// closes the part files again.
+func TestCancelledOpening(t *testing.T) {
+	t.Parallel()
+	s := newSource(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, err := Open(ctx, &cancelling{right(), cancel}, s.backups, []naming.BackupEntry{s.diff}, "Test", nil)
+	if !errors.Is(err, interact.ErrCancelled) {
+		t.Fatalf("got %v", err)
+	}
+	for _, e := range []naming.BackupEntry{s.full, s.diff} {
+		if _, err := job.DeleteParts(s.parts(t, e)); err != nil {
+			t.Errorf("%s stayed open: %v", e, err)
 		}
 	}
 }

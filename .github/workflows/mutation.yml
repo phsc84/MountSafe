@@ -1,0 +1,47 @@
+# Mutation testing of the critical packages (docs/SPEC-quality.md section 5):
+# deliberate bugs, to see whether the tests notice them. It runs here because
+# a mutant may do anything, and this machine is thrown away afterwards.
+# Started by a push to a branch mutation/...; the results are artifacts, which
+# "go tool quality merge" takes over.
+name: Mutation
+
+on:
+  push:
+    branches: ["mutation/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        run: echo "list=$(jq -c .critical docs/quality/project.json)" >> "$GITHUB_OUTPUT"
+
+  mutants:
+    needs: packages
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      MOUNTSAFE_NEEDS_WINFSP: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.packages.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: scripts/ci/install-winfsp.ps1
+      - run: go tool quality prepare -only ${{ matrix.package }} -out "${{ runner.temp }}/mutants"
+      - run: go tool quality run -src -j 4 -dir "${{ runner.temp }}/mutants"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mutation-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/mutants/*/result.json

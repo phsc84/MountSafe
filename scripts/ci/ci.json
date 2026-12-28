@@ -1,0 +1,15 @@
+{
+  "out": "sandbox/ci",
+  "fuzztime": "30s",
+  "floors": "scripts/ci/test-coverage-floors.txt",
+  "benchmarks": true,
+  "testOnly": true,
+  "steps": [
+    {
+      "job": "gui",
+      "name": "smoke test",
+      "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/ci/gui-smoke.ps1", "-Work", "{out}/work"],
+      "desktop": true
+    }
+  ]
+}

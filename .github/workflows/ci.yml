@@ -1,0 +1,118 @@
+# Checks every push to a branch, each commit once: there is no pull_request
+# trigger, which would run every job a second time. A pull request shows the
+# checks of its newest commit, and .github/rulesets/release-branch.json
+# requires them for main by the names of the jobs.
+# Each job is one run of the CI runner that MountSafe shares with RestoreSafe,
+# TidySafe and DeskSafe (github.com/phsc84/safekit, docs/SPEC-ci.md), with the
+# settings in scripts/ci/ci.json. It runs the same way on the PC:
+# go tool ci <job>
+name: CI
+
+on:
+  push:
+    branches: ["**"] # branches only, not tags
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go tool ci -out "${{ runner.temp }}/ci" static
+      # The copies of RestoreSafe's code are unchanged (docs/SPEC-mountsafe.md
+      # section 8). GitHub fetches RestoreSafe with its whole history.
+      - uses: actions/checkout@v7
+        with:
+          repository: phsc84/RestoreSafe
+          path: sandbox/RestoreSafe
+          fetch-depth: 0
+      - run: go run ./tools/sync -from sandbox/RestoreSafe -check
+
+  test:
+    runs-on: windows-latest
+    env:
+      MOUNTSAFE_NEEDS_WINFSP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # The tests on a real drive need the driver; the variable makes them
+      # fail without it instead of being skipped.
+      - run: scripts/ci/install-winfsp.ps1
+      - run: go tool ci -out "${{ runner.temp }}/ci" test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: ${{ runner.temp }}/ci/test/cover.out
+
+  race:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      MOUNTSAFE_NEEDS_WINFSP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # The tests on a real drive need the driver; the variable makes them
+      # fail without it instead of being skipped.
+      - run: scripts/ci/install-winfsp.ps1
+      # -race needs cgo and a gcc; the runner image has MinGW. Release builds
+      # stay CGO_ENABLED=0.
+      - run: go tool ci -out "${{ runner.temp }}/ci" race
+
+  fuzz:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # A failing input lands in the package's testdata/fuzz/; download it
+      # from the artifact and commit it, so that go test runs it as a
+      # regression test from then on.
+      - run: go tool ci -out "${{ runner.temp }}/ci" fuzz
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-failures
+          path: internal/**/testdata/fuzz/
+
+  gui:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      MOUNTSAFE_NEEDS_WINFSP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # The tests on a real drive need the driver; the variable makes them
+      # fail without it instead of being skipped.
+      - run: scripts/ci/install-winfsp.ps1
+      # The runner's session has a desktop, which the UI Automation of
+      # scripts\gui-test needs: the real window opens backups, and what the
+      # drive shows is compared with what a restore wrote.
+      - run: go tool ci -out "${{ runner.temp }}/ci" gui
+      # The coverage of the window, for the quality measurement
+      # (docs/SPEC-quality.md section 7).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gui-coverage
+          path: ${{ runner.temp }}/ci/gui/work/gui.cover
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: gui-screenshots
+          path: ${{ runner.temp }}/ci/gui/work/open/shots
