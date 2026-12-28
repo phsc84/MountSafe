@@ -1,0 +1,18 @@
+# Line endings: LF in the index and in the working tree, on every platform.
+* text=auto eol=lf
+
+# Windows scripts keep CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Pictures and Windows resources. The icons as SVG are text, although Git
+# takes them for binary files.
+*.png  binary
+*.ico  binary
+*.syso binary
+*.svg  text
+
+# Format fixtures copied from RestoreSafe are compared byte for byte, so their
+# line endings are not converted.
+internal/restoresafe/format/testdata/** -text
