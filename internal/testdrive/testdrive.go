@@ -26,8 +26,8 @@ func Need(t testing.TB) {
 }
 
 // Mount shows fs under a free letter, until the test ends. Tests of other
-// packages run at the same time and look for letters from Z: down, so this
-// looks from G: up.
+// packages run at the same time and look for letters from Y: down, so this
+// looks from G: up. It stops before M:, where network drives often begin.
 func Mount(t testing.TB, fs winfsp.FS) *winfsp.Drive {
 	t.Helper()
 	Need(t)
@@ -35,7 +35,7 @@ func Mount(t testing.TB, fs winfsp.FS) *winfsp.Drive {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for c := 'G'; c <= 'Z'; c++ {
+	for c := 'G'; c <= 'L'; c++ {
 		if used&(1<<(c-'A')) != 0 {
 			continue
 		}

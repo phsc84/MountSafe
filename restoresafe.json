@@ -33,6 +33,9 @@
     "internal/gui/rs_palette.go": ["badgeColors", "segmentColor", "drawBadgeCell", "pathCellPadding", "drawPathCell", "rowBack"]
   },
   "replace": {
+    "internal/restoresafe/testutil/drive/drive.go": [
+      ["for letter := 'Z'; letter", "for letter := 'Y'; letter"]
+    ],
     "scripts/gui-test/GuiDriver.ps1": [
       ["Find-Window $procId \"RestoreSafeInputDialog\"","Find-Window $procId \"MountSafeInputDialog\""]
     ],

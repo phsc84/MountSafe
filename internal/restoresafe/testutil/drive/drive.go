@@ -18,7 +18,7 @@ import (
 func Map(t testing.TB, dir string) (root string, unplug func()) {
 	t.Helper()
 	target := utf16(t, dir)
-	for letter := 'Z'; letter >= 'D'; letter-- {
+	for letter := 'Y'; letter >= 'D'; letter-- {
 		root := string(letter) + `:\`
 		if !reserve(t, letter) {
 			continue

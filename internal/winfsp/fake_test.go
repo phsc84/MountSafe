@@ -94,14 +94,15 @@ func needWinFsp(t *testing.T) {
 	}
 }
 
-// freeLetter returns an unused drive letter, from Z: down.
+// freeLetter returns an unused drive letter, from Y: down: a copied test
+// relies on Z: not being there.
 func freeLetter(t *testing.T) string {
 	t.Helper()
 	used, err := windows.GetLogicalDrives()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for c := 'Z'; c > 'D'; c-- {
+	for c := 'Y'; c > 'D'; c-- {
 		if used&(1<<(c-'A')) == 0 {
 			return string(c) + ":"
 		}
