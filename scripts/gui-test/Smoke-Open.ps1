@@ -102,6 +102,8 @@ try {
   $about = Wait-Until { Find-Window $p.Id "#32770" } 10 "About"
   Snap $about "about"
   Click-TaskButton $p.Id "OK"
+  # Until it is gone, the main window is disabled and takes no selection.
+  Wait-Until { -not (Find-Window $p.Id "#32770") } 10 "About to close" | Out-Null
 
   # The differential, with a wrong password first.
   $list = Find-Control $main Runs
