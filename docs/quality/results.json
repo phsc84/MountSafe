@@ -1,5 +1,5 @@
 {
-  "commit": "a3c90d2",
+  "commit": "6c973d8",
   "date": "2026-12-29",
   "checks": {
     "deadcode": [],
@@ -11,19 +11,8 @@
   },
   "size": {
     "files": 42,
-    "functions": 237,
-    "over": [
-      {
-        "name": "internal/gui/app.go app.message",
-        "measure": "complexity",
-        "value": 22
-      },
-      {
-        "name": "internal/screen/choose.go ChooseOf",
-        "measure": "complexity",
-        "value": 21
-      }
-    ]
+    "functions": 244,
+    "over": []
   },
   "coverage": {
     "cmd/mountsafe": {
@@ -35,12 +24,12 @@
       "reached": 190
     },
     "internal/gui": {
-      "statements": 1047,
-      "reached": 711
+      "statements": 1057,
+      "reached": 717
     },
     "internal/opening": {
       "statements": 148,
-      "reached": 129
+      "reached": 135
     },
     "internal/restoresafe/config": {
       "statements": 493,
@@ -167,8 +156,8 @@
       "reached": 119
     },
     "internal/screen": {
-      "statements": 121,
-      "reached": 121
+      "statements": 124,
+      "reached": 124
     },
     "internal/testdrive": {
       "statements": 22,
@@ -179,8 +168,8 @@
       "reached": 149
     },
     "internal/winfsp": {
-      "statements": 248,
-      "reached": 206
+      "statements": 253,
+      "reached": 237
     },
     "tools/icon": {
       "statements": 68,
@@ -197,9 +186,9 @@
   "mutation": null,
   "sources": {
     "internal/blocks": "dcb39292740e0eef",
-    "internal/opening": "e18208f5d7dded1b",
-    "internal/view": "6a12dc7c1aba8406",
-    "internal/winfsp": "21f2ad43eb3fa0f3"
+    "internal/opening": "228acd83b1aed0f5",
+    "internal/view": "30b03c50c86c00cb",
+    "internal/winfsp": "0e501c8a7b696109"
   },
   "tests": [
     "internal/blocks TestLostConnection",
