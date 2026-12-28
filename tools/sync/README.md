@@ -15,7 +15,11 @@ Keeps the copy of RestoreSafe's code aligned (spec 8). It reads RestoreSafe's re
 
 - `packages`: folders below RestoreSafe's `internal`, copied with their subfolders to `internal/restoresafe`.
 - `root`: files of RestoreSafe's root, copied there too.
-- `files`: single files of packages that MountSafe needs only in part, with the place they are copied to.
+- `files`: single files of packages that MountSafe needs only in part, as `place here: file there`.
 - `replace`: texts that differ in a file, each `[RestoreSafe's text, MountSafe's text]`. Each has to occur exactly once, so `sync` fails when RestoreSafe changes the place.
+- `keep`: the only declarations taken of a file.
+- `drop`: declarations of a file that MountSafe has no use for, such as `badgeColors` or `app.dialogOwner`. Imports only they need go with them.
+
+`keep`, `drop` and `replace` name the files by their place in MountSafe.
 
 Besides that, only import paths change. Never edit a copied file by hand.

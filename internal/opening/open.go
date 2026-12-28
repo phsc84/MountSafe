@@ -5,16 +5,15 @@ package opening
 import (
 	"bytes"
 	"context"
-	"errors"
 
 	"github.com/phsc84/mountsafe/internal/blocks"
+	"github.com/phsc84/mountsafe/internal/restoresafe/format/archive"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/catalog"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/container"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/manifest"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
 	"github.com/phsc84/mountsafe/internal/restoresafe/problem"
 	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/interact"
-	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/restorepoint"
 	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/unlock"
 	"github.com/phsc84/mountsafe/internal/view"
 )
@@ -94,7 +93,7 @@ func Open(ctx context.Context, u interact.UI, dir string, sets []naming.BackupEn
 		if err := ctx.Err(); err != nil {
 			return nil, interact.ErrCancelled
 		}
-		s, err := p.set.source(ctx, p.base, masters[p.set.Header.KeySet.ID], b.cache)
+		s, err := p.set.source(p.base, masters[p.set.Header.KeySet.ID], b.cache)
 		if err != nil {
 			return nil, forMountSafe(err)
 		}
@@ -125,7 +124,9 @@ type openSet struct {
 	*container.Set
 	parts *blocks.Parts
 	list  *manifest.Manifest
-	data  *blocks.Section
+	// listSum is the checksum of the file list.
+	listSum string
+	data    *blocks.Section
 }
 
 // opener opens each set once, also a full backup that several differentials
@@ -173,52 +174,43 @@ func (o *opener) close() {
 	}
 }
 
-// errListsRead ends RestoreSafe's verification once it has checked the file
-// lists, before it reads any content.
-var errListsRead = errors.New("the file lists are read")
-
-// source reads and checks the file lists, with the very checks of a restore
-// (core spec 7.5), and prepares the reading of the content.
-func (s *openSet) source(ctx context.Context, base *openSet, master []byte, cache *blocks.Cache) (*view.Source, error) {
-	src := &view.Source{Name: s.Header.DirectoryName, Created: s.Header.Created().UnixNano()}
-	var baseSet *container.Set
-	if base != nil {
-		baseSet = base.Set
-	}
-	_, err := restorepoint.Verify(ctx, s.Set, baseSet, master, restorepoint.Output{Check: func(m *manifest.Manifest) error {
-		src.List = m
-		return errListsRead
-	}})
-	if !errors.Is(err, errListsRead) {
+// source reads and checks the file lists as a restore does (core spec 7.5),
+// and prepares the reading of the content.
+func (s *openSet) source(base *openSet, master []byte, cache *blocks.Cache) (*view.Source, error) {
+	if err := s.read(master, cache); err != nil {
 		return nil, err
 	}
-	if src.Data, _, err = s.prepare(master, cache, false); err != nil {
+	src := &view.Source{Name: s.Header.DirectoryName, Created: s.Header.Created().UnixNano(), List: s.list, Data: s.data}
+	if base == nil {
+		return src, nil
+	}
+	if err := base.read(master, cache); err != nil {
+		return nil, problem.Errorf("The full backup of %s can't be used: %w.", base.Header.Date, err)
+	}
+	if err := checkBaseLink(s.Header, base.Header, base.listSum); err != nil {
 		return nil, err
 	}
-	if base != nil {
-		if src.BaseData, src.BaseList, err = base.prepare(master, cache, true); err != nil {
-			return nil, err
-		}
+	if err := archive.CheckBaseReferences(s.list, base.list); err != nil {
+		return nil, err
 	}
+	src.BaseList, src.BaseData = base.list, base.data
 	return src, nil
 }
 
-// prepare returns the data section of the set and, if asked, its file list.
-func (s *openSet) prepare(master []byte, cache *blocks.Cache, withList bool) (*blocks.Section, *manifest.Manifest, error) {
+// read reads the file list of the set and prepares the reading of its data
+// section, once.
+func (s *openSet) read(master []byte, cache *blocks.Cache) error {
+	if s.data != nil {
+		return nil
+	}
 	keys, err := s.SectionKeys(master)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
 	defer keys.Zero()
-	if withList && s.list == nil {
-		if s.list, _, err = s.ReadManifest(keys); err != nil {
-			return nil, nil, err
-		}
+	if s.list, s.listSum, err = s.ReadManifest(keys); err != nil {
+		return err
 	}
-	if s.data == nil {
-		if s.data, err = blocks.NewSection(s.parts, s.Trailer.DataOffset, s.Trailer.DataLength, keys.Data, s.HeaderHash, cache); err != nil {
-			return nil, nil, err
-		}
-	}
-	return s.data, s.list, nil
+	s.data, err = blocks.NewSection(s.parts, s.Trailer.DataOffset, s.Trailer.DataLength, keys.Data, s.HeaderHash, cache)
+	return err
 }

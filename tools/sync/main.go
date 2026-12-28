@@ -12,6 +12,7 @@ import (
 	"go/format"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -37,6 +38,8 @@ type settings struct {
 	Packages   []string               `json:"packages"`
 	Files      map[string]string      `json:"files"`
 	Replace    map[string][][2]string `json:"replace"`
+	Drop       map[string][]string    `json:"drop"`
+	Keep       map[string][]string    `json:"keep"`
 }
 
 func main() {
@@ -187,15 +190,15 @@ func untar(archive []byte) (map[string][]byte, error) {
 // convert picks the files of the copy from RestoreSafe's tree and gives
 // them their place, import paths and replacements.
 func (s *settings) convert(theirs map[string][]byte) (map[string][]byte, error) {
-	places := map[string]string{} // RestoreSafe's path: ours
+	places := map[string]string{} // our path: RestoreSafe's
 	for _, name := range s.Root {
-		places[name] = path.Join(copyDir, name)
+		places[path.Join(copyDir, name)] = name
 	}
 	for _, pkg := range s.Packages {
 		dir, found := "internal/"+pkg+"/", false
 		for name := range theirs {
 			if strings.HasPrefix(name, dir) {
-				places[name] = path.Join(copyDir, strings.TrimPrefix(name, "internal/"))
+				places[path.Join(copyDir, strings.TrimPrefix(name, "internal/"))] = name
 				found = true
 			}
 		}
@@ -203,21 +206,19 @@ func (s *settings) convert(theirs map[string][]byte) (map[string][]byte, error) 
 			return nil, fmt.Errorf("RestoreSafe has no %s any more", dir)
 		}
 	}
-	for from, to := range s.Files {
-		places[from] = to
-	}
-	for name := range s.Replace {
+	maps.Copy(places, s.Files)
+	for _, name := range slices.Concat(slices.Collect(maps.Keys(s.Replace)), slices.Collect(maps.Keys(s.Drop)), slices.Collect(maps.Keys(s.Keep))) {
 		if places[name] == "" {
-			return nil, fmt.Errorf("%s: replacements for %s, which isn't copied", settingsFile, name)
+			return nil, fmt.Errorf("%s: changes for %s, which isn't copied", settingsFile, name)
 		}
 	}
 	ours := map[string][]byte{}
-	for name, place := range places {
+	for place, name := range places {
 		content, ok := theirs[name]
 		if !ok {
 			return nil, fmt.Errorf("RestoreSafe has no %s any more", name)
 		}
-		for _, r := range s.Replace[name] {
+		for _, r := range s.Replace[place] {
 			if n := bytes.Count(content, []byte(r[0])); n != 1 {
 				return nil, fmt.Errorf("%s: %q occurs %d times, not once", name, r[0], n)
 			}
@@ -225,6 +226,11 @@ func (s *settings) convert(theirs map[string][]byte) (map[string][]byte, error) 
 		}
 		if path.Ext(name) == ".go" {
 			var err error
+			if s.Drop[place] != nil || s.Keep[place] != nil {
+				if content, err = drop(content, s.Drop[place], s.Keep[place]); err != nil {
+					return nil, fmt.Errorf("%s: %w", name, err)
+				}
+			}
 			if content, err = format.Source(imports(content)); err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)
 			}
@@ -258,7 +264,7 @@ func (s *settings) present(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, to := range s.Files {
+	for to := range s.Files {
 		if _, err := os.Stat(filepath.Join(root, to)); err == nil {
 			found = append(found, to)
 		}

@@ -283,6 +283,7 @@ func paths(l []view.LeftOut) (p []string) {
 }
 
 func TestSameAsARestore(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	t.Run("full", func(t *testing.T) {
 		b, err := s.open(t, right(), s.full)
@@ -314,6 +315,7 @@ func TestSameAsARestore(t *testing.T) {
 
 // TestBackupsOf200 opens the backups RestoreSafe 2.0.0 wrote.
 func TestBackupsOf200(t *testing.T) {
+	t.Parallel()
 	fixtures := filepath.Join("..", "restoresafe", "format", "testdata", "v2.0.0")
 	code, err := os.ReadFile(filepath.Join(fixtures, "recovery-code.txt"))
 	if err != nil {
@@ -349,6 +351,7 @@ func TestBackupsOf200(t *testing.T) {
 
 // TestOnADrive reads the differential through the driver, as Explorer does.
 func TestOnADrive(t *testing.T) {
+	t.Parallel()
 	testdrive.Need(t)
 	s := newSource(t)
 	b, err := s.open(t, right(), s.diff)
@@ -377,6 +380,7 @@ func TestOnADrive(t *testing.T) {
 }
 
 func TestSeveralFolders(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	second := filepath.Join(filepath.Dir(s.dir), "Pictures")
 	write(t, filepath.Join(second, "p.txt"), []byte("picture"))
@@ -403,6 +407,7 @@ func TestSeveralFolders(t *testing.T) {
 }
 
 func TestPasswordQuestions(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	if b, err := s.open(t, &answers{passwords: []string{"wrong", password}}, s.full); err != nil {
 		t.Errorf("right at the second try: %v", err)
@@ -441,6 +446,7 @@ func (s *source) parts(t testing.TB, e naming.BackupEntry) []string {
 // it whole while it is open, the full backup of a differential too, and
 // deletes it afterwards (spec 6.1).
 func TestOpenBackupsAreProtected(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	b, err := s.open(t, right(), s.diff)
 	if err != nil {
@@ -473,6 +479,7 @@ func TestOpenBackupsAreProtected(t *testing.T) {
 // TestDamagedContent changes one byte of a large file's data in the backup:
 // what lies in that block fails, everything else can be read.
 func TestDamagedContent(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	parts := s.parts(t, s.full)
 	set, err := container.Open(parts)
@@ -526,6 +533,7 @@ func TestDamagedContent(t *testing.T) {
 }
 
 func TestNotThereAnyMore(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	if _, err := s.open(t, right(), naming.BackupEntry{DirectoryName: "Other", ChainID: "ABC123", Date: "2026-10-01"}); err == nil {
 		t.Error("a set that isn't there was opened")
@@ -542,6 +550,7 @@ func TestNotThereAnyMore(t *testing.T) {
 }
 
 func TestList(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	runs, err := List(s.backups)
 	if err != nil || len(runs) != 2 {
@@ -580,6 +589,7 @@ func TestList(t *testing.T) {
 // TestNewerFormat: a backup in a newer format names MountSafe as what has to
 // be newer, whatever the copied code says.
 func TestNewerFormat(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	part := s.parts(t, s.full)[0]
 	f, err := os.OpenFile(part, os.O_RDWR, 0)
@@ -601,6 +611,7 @@ func TestNewerFormat(t *testing.T) {
 // TestCreatedOnFolder: the folder of a backup carries the time of the
 // backup.
 func TestCreatedOnFolder(t *testing.T) {
+	t.Parallel()
 	s := newSource(t)
 	b, err := s.open(t, right(), s.full)
 	if err != nil {
@@ -620,4 +631,24 @@ func unlockWith(u interact.UI, info catalog.SetInfo) ([]byte, error) {
 		return m, nil
 	}
 	return nil, fmt.Errorf("no key")
+}
+
+// TestWriteBackups writes the backups for the test of the window
+// (scripts/gui-test) to the folder MOUNTSAFE_WRITE_BACKUPS names, and what
+// RestoreSafe restores from the newest one beside them.
+func TestWriteBackups(t *testing.T) {
+	to := os.Getenv("MOUNTSAFE_WRITE_BACKUPS")
+	if to == "" {
+		t.Skip("only for the test of the window")
+	}
+	s := newSource(t)
+	second := filepath.Join(filepath.Dir(s.dir), "Pictures")
+	write(t, filepath.Join(second, "photo.bin"), random(9, 300_000))
+	e := naming.BackupEntry{DirectoryName: "Pictures", ChainID: "XYZ789", Date: "2026-10-02"}
+	testutil.WriteFullSet(t, second, s.backups, e, s.ks, s.master)
+	for from, name := range map[string]string{s.backups: "backups", s.restore(t, s.master, s.diff): "restored"} {
+		if err := os.CopyFS(filepath.Join(to, name), os.DirFS(from)); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
