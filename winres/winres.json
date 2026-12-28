@@ -1,0 +1,8 @@
+{
+  "name": "MountSafe",
+  "version": "0.1.0",
+  "company": "phsc84",
+  "copyright": "Copyright (c) 2026 phsc84 and contributors",
+  "filename": "MountSafe.exe",
+  "icon": "../assets/icon/MountSafe_light.ico"
+}

@@ -1,0 +1,9 @@
+{
+  // The same in RestoreSafe, TidySafe and DeskSafe, except for what is marked.
+  // Line ends and indentation are in .editorconfig.
+  "go.lintTool": "staticcheck",
+  "go.testFlags": ["-count=1"],
+  "editor.formatOnSave": true,
+  "[go]": { "editor.defaultFormatter": "golang.go" },
+  "[powershell]": { "editor.formatOnSave": false }
+}
