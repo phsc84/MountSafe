@@ -45,7 +45,7 @@ const (
 	noBackups       = "There are no backups in this directory."
 	reading         = "Reading the backup directory…"
 	finds           = "Looking for the files of the backup…"
-	unlocks         = "Unlocking the backup. With a password this takes a few seconds…"
+	unlocks         = "Unlocking the backup. This takes a few seconds…"
 	readsLists      = "Reading the file lists: %s (%d of %d)…"
 	showsDrive      = "Showing the drive…"
 	cancels         = "Cancelling…"

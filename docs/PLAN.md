@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2026-12-29: built; waits for the owner's test |
+| Status | 2026-12-29: built; the owner tests passed |
 | Goal | A separate program opens a RestoreSafe backup as a read-only drive in Windows Explorer |
 | Specification | [SPEC-mountsafe.md](SPEC-mountsafe.md), cited as "spec" |
 
@@ -10,13 +10,11 @@
 
 | ID | What | Who | State |
 |---|---|---|---|
-| MT-9 | **Owner tests**, once, over everything: [GUIDE-test.md](GUIDE-test.md) | Owner | Numbers 1 to 6 and 22 to 24 passed on 2026-12-29; the others are open |
-| MT-5 | **On the NAS**, beside a running RestoreSafe: numbers 16, 17 and 20 of the checklist. On a local drive it is tested with RestoreSafe 2.3.0 | Owner | Open |
 | MT-10 | **GitHub:** a repository, with the rules for `main`. Only then CI, the race detector and the weekly look at RestoreSafe's releases run | Owner decides, developer does it | Open |
 | MT-11 | **Mutation testing** of the critical packages, for quality level 3. It runs only on GitHub, so after MT-10 | Developer | Open |
 | MT-12 | **`sync v2.4.0`** once RestoreSafe 2.4.0 is released; until then the copy is of a commit before it | Developer | Waits |
 
-Next free ID: MT-16.
+Next free ID: MT-17.
 
 # Decisions of the owner
 
@@ -40,3 +38,6 @@ Next free ID: MT-16.
 | MT-13 | A bar between the two lists to change their heights (owner, 2026-12-29) |
 | MT-14 | **Select all** and **Deselect all** for the folders (owner, 2026-12-29) |
 | MT-15 | A bar shows the progress while a backup opens (owner, 2026-12-29) |
+| MT-9 | The owner tests, all numbers of [GUIDE-test.md](GUIDE-test.md) (passed 2026-12-29) |
+| MT-5 | The same on the NAS, beside a running RestoreSafe (passed 2026-12-29) |
+| MT-16 | The text while unlocking no longer speaks of a password only: a YubiKey alone takes as long (owner, 2026-12-29) |
