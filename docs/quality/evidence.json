@@ -1,6 +1,7 @@
 {
   "reviews": [
-    {"date": "2026-12-29", "what": "First full review of the critical packages, before the owner tests", "serious": 0, "items": "An unusable WinFsp stayed loaded and could not be updated (fixed, not serious)"}
+    {"date": "2026-12-29", "what": "First full review of the critical packages, before the owner tests", "serious": 0, "items": "An unusable WinFsp stayed loaded and could not be updated (fixed, not serious)"},
+    {"date": "2026-12-29", "what": "Second full review, round 1: the critical packages, the window, the tools and the scripts", "serious": 0, "items": "MT-19 to MT-23: the file list and the key stayed in memory after closing; a wrong remedy for a newer file list; a late Cancel without effect (all fixed, none serious)"}
   ],
   "realUseSince": "",
   "defects": [],

@@ -2,7 +2,7 @@
 
 Written by `go tool quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 3 (Proven).** The goal is level 3. Measured 2026-12-29 at `7a8bd1d`.
+**Level 3 (Proven).** The goal is level 3. Measured 2026-12-29 at `96f94dd`.
 
 ## Conditions
 
@@ -18,12 +18,12 @@ Written by `go tool quality` from the files beside it; do not edit it. [SPEC-qua
 | 2 | Functions with a complexity over 20 | 0 without a reason | 0 | met |
 | 2 | Functions over 100 lines | 0 without a reason | 0 | met |
 | 2 | Files over 500 lines | 0 without a reason | 0 | met |
-| 2 | Test coverage of the program | 75 % | 81.3 % | met |
+| 2 | Test coverage of the program | 75 % | 81.1 % | met |
 | 2 | Critical packages with 90 % coverage | all | 4 of 4 | met |
-| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 90.9 % | met |
+| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 91.0 % | met |
 | 3 | Failures with a test, for each operation that changes files | all | 8 of 8 | met |
 | 3 | Serious defects in the last full review | 0 | 0 (2026-12-29) | met |
-| 4 | Full reviews in a row without a serious defect | 2 | 1 | **open** |
+| 4 | Full reviews in a row without a serious defect | 2 | 2 | met |
 | 4 | Manual checklist passed | yes | no | **open** |
 | 4 | Days of real use without a serious defect | 90 | not in use | **open** |
 
@@ -35,12 +35,12 @@ Only a package's own tests count. A mutant is a deliberate bug.
 |---|---|---|---|
 | `internal/blocks` | 97.5 % | 95 % | 150 of 173 |
 | `internal/opening` | 94.4 % | 92 % | 103 of 103 |
-| `internal/view` | 98.7 % | 96 % | 111 of 111 |
+| `internal/view` | 98.7 % | 97 % | 108 of 108 |
 | `internal/winfsp` | 92.0 % | 83 % | 150 of 183 |
 
 ## Above a size limit, without a reason
 
-Measured: 45 files, 256 functions.
+Measured: 45 files, 257 functions.
 
 None.
 
@@ -56,6 +56,7 @@ None.
 | Date | Review | Serious defects | Items |
 |---|---|---|---|
 | 2026-12-29 | First full review of the critical packages, before the owner tests | 0 | An unusable WinFsp stayed loaded and could not be updated (fixed, not serious) |
+| 2026-12-29 | Second full review, round 1: the critical packages, the window, the tools and the scripts | 0 | MT-19 to MT-23: the file list and the key stayed in memory after closing; a wrong remedy for a newer file list; a late Cancel without effect (all fixed, none serious) |
 
 ## Mutants no test noticed
 
@@ -86,12 +87,11 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
-<details><summary>internal/view: 4</summary>
+<details><summary>internal/view: 3</summary>
 
 - `file.go:124 file.checkWhole: return nil for the error f.differs()`
 - `file.go:44 file.ReadAt: off >= f.size with >`
 - `file.go:95 file.open: f.header+r.n+f.size > f.data.Size() with >=`
-- `tree.go:79 New: winfsp.Fold(baseName(n.children[i].Path())) < winfsp.Fold(baseName(... with <=`
 
 </details>
 
@@ -101,8 +101,7 @@ After each of these changes all tests of the package still passed. Some change n
 - `callbacks.go:124 openNode: not (info.NormalizedName != nil)`
 - `callbacks.go:124 openNode: not (size <= info.NormalizedNameSize)`
 - `callbacks.go:124 openNode: size <= info.NormalizedNameSize with <`
-- `callbacks.go:142 cleanup: node != nil && !node.Info().Dir with ||`
-- `callbacks.go:281 filetime: t < 0 with <=`
+- `callbacks.go:99 Drive.find: i >= 0 with >`
 - `library.go:107 functions: return nil for the error fmt.Errorf("WinFsp doesn't tell its version: %w", windows.NTStatus(... (no test gets there)`
 - `library.go:110 functions: return nil for the error err (no test gets there)`
 - `library.go:125 functions: return nil for the error fmt.Errorf("WinFsp can't be used: %w", err) (no test gets there)`
@@ -111,9 +110,10 @@ After each of these changes all tests of the package still passed. Some change n
 - `mount.go:127 Drive.Close: without syscall.SyscallN(d.lib.stop, d.handle)`
 - `mount.go:151 Drive.opened: d.open[n.ID()]-- for d.open[n.ID()]++`
 - `mount.go:168 ownerReadsOnly: return nil for the error fmt.Errorf("Windows doesn't name the current user: %w", err) (no test gets there)`
-- `mount.go:173 ownerReadsOnly: return nil for the error fmt.Errorf("Windows can't restrict the drive to the current user: %... (no test gets there)`
+- `mount.go:54 Mount: return nil for the error err (no test gets there)`
 - `mount.go:60 Mount: return nil for the error err (no test gets there)`
 - `mount.go:72 Mount: without params.Version = uint16(unsafe.Sizeof(params))`
+- `mount.go:77 Mount: return nil for the error err (no test gets there)`
 - `mount.go:81 Mount: return nil for the error err (no test gets there)`
 - `mount.go:84 Mount: without d.pin.Pin(ops)`
 - `mount.go:86 Mount: without d.pin.Unpin() (no test gets there)`

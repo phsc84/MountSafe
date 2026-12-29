@@ -211,10 +211,10 @@ func readDirectory(handle, context uintptr, _, marker *uint16, buffer *byte, len
 	first := 0
 	if after != "" && after != "." && after != ".." {
 		key := Fold(after)
-		first = sort.Search(len(children), func(i int) bool { return Fold(nameOf(children[i])) > key })
+		first = sort.Search(len(children), func(i int) bool { return Fold(NameOf(children[i])) > key })
 	}
 	for _, child := range children[first:] {
-		if !add(entry(child, nameOf(child))) {
+		if !add(entry(child, NameOf(child))) {
 			return statusSuccess
 		}
 	}
@@ -224,7 +224,7 @@ func readDirectory(handle, context uintptr, _, marker *uint16, buffer *byte, len
 
 func (d *Drive) parent(n Node) Node {
 	p := n.Path()
-	i := len(p) - len(nameOf(n)) - 1
+	i := len(p) - len(NameOf(n)) - 1
 	return d.fs.Lookup(p[:max(i, 1)])
 }
 

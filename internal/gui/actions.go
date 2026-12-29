@@ -3,6 +3,7 @@ package gui
 import (
 	"context"
 	"errors"
+	"runtime/debug"
 
 	"github.com/phsc84/mountsafe/internal/opening"
 	"github.com/phsc84/mountsafe/internal/restoresafe/gui/flow"
@@ -83,10 +84,8 @@ func (a *app) openChosen() {
 		}
 	})
 	a.run = &attempt{bridge: bridge, cancel: cancel}
+	a.forgetFailures()
 	a.state.Work, a.state.Step, a.state.OpenErr = screen.Opening, opening.Step{}, nil
-	a.mu.Lock()
-	a.failed, a.failedPaths = nil, map[string]bool{}
-	a.mu.Unlock()
 	a.refresh()
 
 	dir := a.state.Dir
@@ -121,6 +120,8 @@ func (a *app) stepped(s opening.Step) {
 // openedOrNot goes on after an attempt to open a backup.
 func (a *app) openedOrNot(b *opening.Backup, d *winfsp.Drive, page screen.Opened, err error) {
 	a.run = nil
+	// Cancel can come while the drive is made, too late to stop that.
+	cancelled := a.state.Work == screen.Cancelling
 	a.state.Work = screen.Idle
 	if err != nil {
 		if !errors.Is(err, interact.ErrCancelled) && !errors.Is(err, context.Canceled) {
@@ -133,18 +134,27 @@ func (a *app) openedOrNot(b *opening.Backup, d *winfsp.Drive, page screen.Opened
 	t := b.Tree
 	page.Files, page.Size = t.Files(), t.Size()
 	page.Skipped, page.Unnamed, page.Stale = t.Skipped, t.Unnamed, t.Stale
-	a.open = &openBackup{backup: b, drive: d, page: page}
-	go func() {
-		<-d.Lost
+	a.open = &openBackup{backup: b, drive: d, page: page, closed: make(chan struct{})}
+	go watch(d.Lost, a.open.closed, func() {
 		win32.PostMessage(a.hwnd, msgLost, 0, 0) //nolint:errcheck // fails only when the window is gone
-	}()
+	})
 	a.refresh()
 	a.focus()
-	if a.closing { // the window was closed while it opened
+	if a.closing || cancelled { // a.closing: the window was closed while it opened
 		a.closeNow()
 		return
 	}
 	a.browseTo(page.Letter + `\`)
+}
+
+// watch calls gone if lost is closed before closed is. It must end with the
+// backup: as long as it waits, the file list and the key stay in memory.
+func watch(lost, closed <-chan struct{}, gone func()) {
+	select {
+	case <-lost:
+		gone()
+	case <-closed:
+	}
 }
 
 func openError(err error, letter string) error {
@@ -170,15 +180,23 @@ func (a *app) cancel() {
 // drive's threads.
 func (a *app) readFailed(path string, err error) {
 	a.mu.Lock()
-	first := !a.failedPaths[path]
-	if first {
+	post := false
+	if !a.failedPaths[path] {
 		a.failedPaths[path] = true
 		a.failed = append(a.failed, mounted.LeftOut{Path: path, Reason: view.ErrorText(err)})
+		post = !a.failedPosted
+		a.failedPosted = true
 	}
 	a.mu.Unlock()
-	if first {
+	if post {
 		win32.PostMessage(a.hwnd, msgFailed, 0, 0) //nolint:errcheck // fails only when the window is gone
 	}
+}
+
+func (a *app) forgetFailures() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.failed, a.failedPaths = nil, map[string]bool{}
 }
 
 func (a *app) failures() []mounted.LeftOut {
@@ -210,14 +228,20 @@ func (a *app) closeNow() {
 	a.work(func() func() {
 		o.drive.Close()
 		o.backup.Close()
+		close(o.closed)
 		return func() {
 			a.open = nil
+			a.forgetFailures()
 			a.state.Work = screen.Idle
 			if !a.closing {
 				a.list() // first, else Open is enabled for a moment and a click on it is lost
 			}
 			a.refresh()
 			a.focus()
+			a.opened.update(screen.Open{}) // it is hidden, but names files
+			// Go can't overwrite the file names, but giving their memory back
+			// to Windows now clears most of them (spec 7).
+			go debug.FreeOSMemory()
 		}
 	})
 }

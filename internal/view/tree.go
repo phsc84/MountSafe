@@ -76,7 +76,7 @@ func New(label string, sources []Source, onError func(path string, err error)) (
 	}
 	for _, n := range t.nodes {
 		sort.Slice(n.children, func(i, j int) bool {
-			return winfsp.Fold(baseName(n.children[i].Path())) < winfsp.Fold(baseName(n.children[j].Path()))
+			return winfsp.Fold(winfsp.NameOf(n.children[i])) < winfsp.Fold(winfsp.NameOf(n.children[j]))
 		})
 	}
 	return t, nil
@@ -87,7 +87,7 @@ func (t *Tree) addSource(s Source) error {
 	if t.byPath[winfsp.Fold(top)] != nil {
 		return problem.Errorf("The backup holds two folders named %s.", problem.Path(s.Name)).WithRemedy("Open them one at a time.")
 	}
-	t.attach(top, winfsp.Info{Dir: true, Created: s.Created, Written: s.Created})
+	t.attach(t.nodes[0], top, winfsp.Info{Dir: true, Created: s.Created, Written: s.Created})
 	var base map[string]*manifest.Entry
 	if s.BaseList != nil {
 		base = make(map[string]*manifest.Entry, len(s.BaseList.Entries))
@@ -95,12 +95,12 @@ func (t *Tree) addSource(s Source) error {
 			base[s.BaseList.Entries[i].Path] = &s.BaseList.Entries[i]
 		}
 	}
-	unnamed := "" // the folder whose contents are left out with it
 	for i := range s.List.Entries {
 		e := &s.List.Entries[i]
 		p := top + `\` + strings.ReplaceAll(e.Path, "/", `\`)
-		if unnamed != "" && strings.HasPrefix(e.Path, unnamed+"/") {
-			continue
+		folder := t.byPath[winfsp.Fold(p[:strings.LastIndexByte(p, '\\')])]
+		if folder == nil {
+			continue // it is left out, and its contents with it
 		}
 		if e.Type == manifest.TypeSkipped {
 			t.Skipped = append(t.Skipped, LeftOut{p, e.Reason})
@@ -108,13 +108,10 @@ func (t *Tree) addSource(s Source) error {
 		}
 		if err := manifest.CheckWindowsName(e.Path); err != nil {
 			t.Unnamed = append(t.Unnamed, LeftOut{p, err.Error()})
-			if e.Type == manifest.TypeDir {
-				unnamed = e.Path
-			}
 			continue
 		}
 		info := winfsp.Info{Dir: e.Type == manifest.TypeDir, Size: e.Size, Attributes: e.Attributes, Created: e.CreationTime, Written: e.ModTime, Changed: e.ChangeTime}
-		n := t.attach(p, info)
+		n := t.attach(folder, p, info)
 		if info.Dir {
 			continue
 		}
@@ -148,10 +145,9 @@ func fileOf(s Source, e *manifest.Entry, base map[string]*manifest.Entry) (*file
 }
 
 // attach adds a node to its folder.
-func (t *Tree) attach(p string, info winfsp.Info) *node {
+func (t *Tree) attach(folder *node, p string, info winfsp.Info) *node {
 	n := t.add(p, info)
-	up := t.byPath[winfsp.Fold(p[:max(strings.LastIndexByte(p, '\\'), 1)])]
-	up.children = append(up.children, n)
+	folder.children = append(folder.children, n)
 	return n
 }
 
@@ -161,8 +157,6 @@ func (t *Tree) add(p string, info winfsp.Info) *node {
 	t.byPath[winfsp.Fold(p)] = n
 	return n
 }
-
-func baseName(p string) string { return p[strings.LastIndexByte(p, '\\')+1:] }
 
 // Label names the drive.
 func (t *Tree) Label() string { return t.label }

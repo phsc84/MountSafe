@@ -11,7 +11,6 @@ const (
 	statusObjectNameNotFound = 0xC0000034
 	statusObjectPathNotFound = 0xC000003A
 	statusBufferOverflow     = 0x80000005
-	statusInvalidParameter   = 0xC000000D
 	statusNotADirectory      = 0xC0000103
 	statusFileIsADirectory   = 0xC00000BA
 	statusDeviceDataError    = 0xC000009C // "Data error (cyclic redundancy check)"

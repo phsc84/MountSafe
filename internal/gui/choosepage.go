@@ -3,7 +3,6 @@ package gui
 import (
 	"slices"
 
-	"github.com/phsc84/mountsafe/internal/restoresafe/buildinfo"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
 	"github.com/phsc84/mountsafe/internal/screen"
 
@@ -138,7 +137,7 @@ func (p *choosePage) command(id, code uint16) {
 	case idDownload:
 		a.browseTo(screen.DownloadPage)
 	case idAbout:
-		a.about(buildinfo.Version)
+		a.about()
 	}
 }
 
