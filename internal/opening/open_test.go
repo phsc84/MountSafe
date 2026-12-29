@@ -23,6 +23,7 @@ import (
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/manifest"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
 	"github.com/phsc84/mountsafe/internal/restoresafe/fsx"
+	"github.com/phsc84/mountsafe/internal/restoresafe/problem"
 	"github.com/phsc84/mountsafe/internal/restoresafe/security/cryptox"
 	"github.com/phsc84/mountsafe/internal/restoresafe/testutil"
 	"github.com/phsc84/mountsafe/internal/restoresafe/testutil/drive"
@@ -607,6 +608,34 @@ func TestNewerFormat(t *testing.T) {
 	last := runs[len(runs)-1].Sets[0].Err
 	if last == nil || !strings.Contains(last.Error(), "newer MountSafe") {
 		t.Errorf("error: %v", last)
+	}
+}
+
+// TestNewerTexts: the same for every error with which the copied code asks
+// for another RestoreSafe, as it is and inside another one.
+func TestNewerTexts(t *testing.T) {
+	t.Parallel()
+	list := manifest.Manifest{Header: manifest.Header{ManifestVersion: manifest.Version + 1}}
+	s := newSource(t)
+	set, err := container.Open(s.parts(t, s.full))
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := *set.Header
+	set.Close() //nolint:errcheck
+	header.Compression = "zstd"
+	for what, err := range map[string]error{"file list": list.Validate(), "compression": header.Validate()} {
+		if err == nil {
+			t.Fatalf("%s: no error", what)
+		}
+		for _, e := range []error{err, problem.Errorf("The full backup can't be used: %w.", err)} {
+			if got := forMountSafe(e); !strings.Contains(got.Error(), "newer MountSafe") {
+				t.Errorf("%s: %v", what, got)
+			}
+		}
+	}
+	if other := errors.New("other"); forMountSafe(other) != other {
+		t.Error("another error is changed")
 	}
 }
 

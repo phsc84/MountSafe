@@ -3,7 +3,6 @@ package gui
 import (
 	"slices"
 
-	"github.com/phsc84/mountsafe/internal/restoresafe/buildinfo"
 	"github.com/phsc84/mountsafe/internal/restoresafe/gui/view"
 	"github.com/phsc84/mountsafe/internal/screen"
 
@@ -75,7 +74,7 @@ func (p *openPage) command(id, code uint16) {
 	case idClose:
 		p.a.closeBackup()
 	case idOpenAbout:
-		p.a.about(buildinfo.Version)
+		p.a.about()
 	}
 }
 

@@ -11,10 +11,9 @@
 | ID | What | Who | State |
 |---|---|---|---|
 | MT-12 | **`sync v2.4.0`** once RestoreSafe 2.4.0 is released; until then the copy is of a commit before it | Developer | Waits |
-| MT-17 | **A lost click in the window test:** on the PC, 2 of about 190 simulated clicks on **Open** had no effect, though the button was enabled. The cause is unknown; perhaps somebody used the PC meanwhile. The test doesn't repeat the click, so that it shows if it happens again | Developer | Watch |
-| MT-18 | **Show in Explorer** asks Windows to open the drive from MountSafe's own process. If MountSafe crashed in that moment, it might stay behind and only a restart would end it, as in the tests of MT-11. Never seen in use. A separate `explorer.exe` would rule it out | Developer | Idea |
+| MT-17 | **A lost click in the window test:** on the PC, 2 of about 190 simulated clicks on **Open** had no effect, though the button was enabled. The cause is unknown; perhaps somebody used the PC meanwhile. The review of 2026-12-29 found no way for the program to drop a click: **Open** is enabled only when nothing stands against opening. The test doesn't repeat the click, so that it shows if it happens again | Developer | Watch |
 
-Next free ID: MT-19.
+Next free ID: MT-24.
 
 # Decisions of the owner
 
@@ -44,3 +43,9 @@ Next free ID: MT-19.
 | MT-16 | The text while unlocking no longer speaks of a password only: a YubiKey alone takes as long (owner, 2026-12-29) |
 | MT-10 | The public repository on GitHub with the rules for `main` (2026-12-29) |
 | MT-11 | Mutation testing: 90.9 % of the deliberate bugs are noticed, so quality level 3 is reached (2026-12-29). The tests read a drive from another process now: one that crashes while it uses its own drive can't be ended |
+| MT-19 | Round 1 (2026-12-29): after **Close backup**, the file list and the key stayed in memory until the program ended, because a goroutine went on waiting for the end of the drive. It ends now, and the memory goes back to Windows (measured: 104 MB before, 15 MB now) |
+| MT-20 | Round 1: a file list of a newer version asked for another RestoreSafe instead of a newer MountSafe |
+| MT-21 | Round 1: **Cancel** in the moment the drive was made had no effect; the backup opened all the same |
+| MT-22 | Round 1: when many files fail at once, as after a lost connection, the window lists them together instead of one by one |
+| MT-23 | Round 1, clean-up: the contents of a folder that isn't on the drive are recognized by the folder, not by their order; one function for the name of a file instead of two; an unused constant and a parameter that was always the same are gone |
+| MT-18 | Decided against in round 1: **Show in Explorer** through a separate `explorer.exe`. It opens another window each time, while Windows itself shows the one that is there. The hang it would rule out needs a crash in that very moment |

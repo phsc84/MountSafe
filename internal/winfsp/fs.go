@@ -44,8 +44,8 @@ type FS interface {
 // sure is unique in a backup (core spec 5.2).
 func Fold(name string) string { return strings.ToLower(name) }
 
-// nameOf is the last part of a node's path.
-func nameOf(n Node) string {
+// NameOf is the last part of a node's path.
+func NameOf(n Node) string {
 	p := n.Path()
 	return p[strings.LastIndexByte(p, '\\')+1:]
 }

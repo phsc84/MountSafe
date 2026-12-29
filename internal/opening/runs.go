@@ -100,13 +100,17 @@ func insertIncomplete(runs []Run, infos []catalog.SetInfo) []Run {
 	return runs
 }
 
-// forMountSafe rewords the errors of the copied code that ask for a newer
-// RestoreSafe: here, MountSafe is what has to be newer (spec 8.3).
+// otherVersion is in the remedy of every error with which the copied code asks
+// for another RestoreSafe; TestNewerTexts compares it.
+const otherVersion = "RestoreSafe version that created this backup"
+
+// forMountSafe rewords those errors: here, MountSafe is what has to be newer
+// (spec 8.3).
 func forMountSafe(err error) error {
 	if err == nil {
 		return nil
 	}
-	if _, remedy := problem.Split(err); strings.Contains(remedy, "Use the newer RestoreSafe version") {
+	if _, remedy := problem.Split(err); strings.Contains(remedy, otherVersion) {
 		return problem.New("The backup was made with a newer version of RestoreSafe than MountSafe knows.").WithRemedy("Use a newer MountSafe, or restore the backup with RestoreSafe.").WithCause(err)
 	}
 	return err

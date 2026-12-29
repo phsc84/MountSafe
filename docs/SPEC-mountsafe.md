@@ -94,7 +94,7 @@ If the connection to a server is lost, its protection is lost too. At the next r
 
 ## 7. Security
 
-- Keys are held in memory while the backup is open, longer than at a restore, and zeroed on close, like the decrypted blocks. Go's cipher keeps a form of the key that can't be reached; it stays in memory until the program ends or the memory is used again.
+- Keys are held in memory while the backup is open, longer than at a restore, and zeroed on close, like the decrypted blocks. Go's cipher keeps a form of the key that can't be reached, and the file list is text that Go can't overwrite. After **Close backup** nothing refers to them any more, and MountSafe gives the memory back to Windows at once. Single file names can stay in memory until it is used again or the program ends.
 - MountSafe writes no decrypted content to disk. **Windows and other programs may:** temporary copies, previews, "recent files" lists, the page file and hibernation. The README says so.
 - Any program that runs as the same Windows user can read the drive while it is open, as with VeraCrypt.
 - MountSafe writes no log to the backup directory. File names never go into a log.

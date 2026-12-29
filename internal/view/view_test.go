@@ -20,6 +20,7 @@ import (
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
 	"github.com/phsc84/mountsafe/internal/restoresafe/security/cryptox"
 	"github.com/phsc84/mountsafe/internal/restoresafe/testutil"
+	"github.com/phsc84/mountsafe/internal/winfsp"
 )
 
 // openSource writes files, backs them up and opens the backup, without the
@@ -262,6 +263,28 @@ func TestLeftOut(t *testing.T) {
 	}
 }
 
+// TestLeftOutInAnyOrder: the file list only promises a folder before what is
+// in it, not that its contents follow at once.
+func TestLeftOutInAnyOrder(t *testing.T) {
+	t.Parallel()
+	at := int64(0)
+	list := &manifest.Manifest{Entries: []manifest.Entry{
+		{Path: "one.", Type: manifest.TypeDir},
+		{Path: "two.", Type: manifest.TypeDir},
+		{Path: "one./file", Type: manifest.TypeFile, Offset: &at},
+		{Path: "one./folder", Type: manifest.TypeDir},
+		{Path: "one./folder/skipped", Type: manifest.TypeSkipped, Reason: "in use"},
+		{Path: "seen", Type: manifest.TypeFile, Offset: &at},
+	}}
+	tree, err := New("Label", []Source{{Name: "Data", List: list}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tree.Unnamed) != 2 || len(tree.Skipped) != 0 || tree.Files() != 1 || tree.Lookup(`\Data\seen`) == nil {
+		t.Errorf("unnamed %v, skipped %v, %d files", tree.Unnamed, tree.Skipped, tree.Files())
+	}
+}
+
 func TestNewRefuses(t *testing.T) {
 	t.Parallel()
 	list := &manifest.Manifest{Entries: []manifest.Entry{{Path: "a", Type: manifest.TypeFile, Origin: manifest.OriginFull}}}
@@ -366,7 +389,7 @@ func TestFolders(t *testing.T) {
 	for folder, want := range map[string]string{`\`: "one Two", `\two`: "a b C D", `\one`: ""} {
 		var names []string
 		for _, n := range tree.Lookup(folder).Children() {
-			names = append(names, baseName(n.Path()))
+			names = append(names, winfsp.NameOf(n))
 		}
 		if got := strings.Join(names, " "); got != want {
 			t.Errorf("%s holds %q, want %q", folder, got, want)

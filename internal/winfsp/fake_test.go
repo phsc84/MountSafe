@@ -76,7 +76,7 @@ func (fs *fakeFS) add(path string, content []byte, dir bool) *fakeNode {
 	if path != `\` {
 		up := path[:max(strings.LastIndexByte(path, '\\'), 1)]
 		p := fs.Lookup(up).(*fakeNode)
-		i := sort.Search(len(p.children), func(i int) bool { return Fold(nameOf(p.children[i])) > Fold(nameOf(n)) })
+		i := sort.Search(len(p.children), func(i int) bool { return Fold(NameOf(p.children[i])) > Fold(NameOf(n)) })
 		p.children = slices.Insert(p.children, i, Node(n))
 	}
 	return n

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/phsc84/mountsafe/internal/opening"
+	"github.com/phsc84/mountsafe/internal/restoresafe/buildinfo"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
 	"github.com/phsc84/mountsafe/internal/restoresafe/gui/flow"
 	"github.com/phsc84/mountsafe/internal/restoresafe/gui/view"
@@ -78,6 +79,9 @@ type app struct {
 	step   opening.Step      // how far the opening has come
 	// failedPaths are those in failed, so that each is listed once.
 	failedPaths map[string]bool
+	// failedPosted is set while a msgFailed is on its way: thousands of files
+	// can fail at once, and one message shows them all.
+	failedPosted bool
 }
 
 // attempt is the opening of a backup under way.
@@ -91,6 +95,7 @@ type openBackup struct {
 	backup *opening.Backup
 	drive  *winfsp.Drive
 	page   screen.Opened
+	closed chan struct{} // closed with the drive
 }
 
 // Run shows the window until it is closed. It has to be called from the main
@@ -307,6 +312,9 @@ func (a *app) heard(msg uint32) {
 			a.run.bridge.ShowNext()
 		}
 	case msgFailed:
+		a.mu.Lock()
+		a.failedPosted = false
+		a.mu.Unlock()
 		if a.open != nil {
 			a.refresh()
 		}
@@ -372,9 +380,9 @@ func (a *app) browseTo(target string) {
 }
 
 // about shows the version and the notice of WinFsp (spec 3, MS-10).
-func (a *app) about(version string) {
+func (a *app) about() {
 	const page = 101
-	instruction, content := screen.AboutText(version)
+	instruction, content := screen.AboutText(buildinfo.Version)
 	button, _ := a.taskDialog(a.hwnd, win32.TaskDialog{
 		Instruction: instruction, Content: content,
 		Buttons: []win32.TaskButton{{ID: page, Text: screen.ButtonWinFsp}, {ID: win32.IDCANCEL, Text: screen.ButtonOK}},
