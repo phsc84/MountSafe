@@ -12,7 +12,7 @@ import (
 func TestControlIDs(t *testing.T) {
 	ids := map[string]int{
 		"Browse": idBrowse, "Refresh": idRefresh, "Runs": idRuns, "Folders": idFolders, "Letter": idLetter, "Open": idOpen,
-		"Cancel": idCancel, "Download": idDownload, "About": idAbout, "Status": idStatus, "All": idAll, "None": idNone, "Split": idSplit,
+		"Cancel": idCancel, "Download": idDownload, "About": idAbout, "Status": idStatus, "All": idAll, "None": idNone, "Split": idSplit, "Progress": idProgress,
 		"Show": idShow, "Close": idClose, "Files": idFiles, "OpenTitle": idOpenTitle,
 	}
 	data, err := os.ReadFile("../../scripts/gui-test/Smoke-Open.ps1")

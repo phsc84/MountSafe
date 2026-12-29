@@ -44,6 +44,7 @@ const (
 	msgQuestion = win32.WM_APP + 2 // the opening has a question
 	msgFailed   = win32.WM_APP + 3 // a file couldn't be read
 	msgLost     = win32.WM_APP + 4 // the drive is gone
+	msgStep     = win32.WM_APP + 5 // the opening has come further
 )
 
 // app is the window. Everything but mu's fields belongs to its thread.
@@ -74,6 +75,7 @@ type app struct {
 	mu     sync.Mutex
 	done   []func()          // what goes on after the workers
 	failed []mounted.LeftOut // files that couldn't be read
+	step   opening.Step      // how far the opening has come
 	// failedPaths are those in failed, so that each is listed once.
 	failedPaths map[string]bool
 }
@@ -261,7 +263,7 @@ func (a *app) closeIfDone() {
 
 func (a *app) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) uintptr {
 	switch msg {
-	case msgWorked, msgQuestion, msgFailed, msgLost:
+	case msgWorked, msgQuestion, msgFailed, msgLost, msgStep:
 		a.heard(msg)
 	case win32.WM_GETMINMAXINFO:
 		s := widget.Scale(win32.DpiForWindow(hwnd))
@@ -310,6 +312,13 @@ func (a *app) heard(msg uint32) {
 		}
 	case msgLost:
 		a.lost()
+	case msgStep:
+		if a.state.Work == screen.Opening {
+			a.mu.Lock()
+			a.state.Step = a.step
+			a.mu.Unlock()
+			a.refresh()
+		}
 	}
 }
 

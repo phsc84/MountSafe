@@ -71,7 +71,7 @@ func TestChooseStatus(t *testing.T) {
 		"nothing ticked":        {func(s *State) { s.Off = map[naming.BackupEntry]bool{docs: true, pictures: true} }, tickOne},
 		"a bad run":             {func(s *State) { s.Selected = 2 }, notUsable},
 		"no letter":             {func(s *State) { s.Letters = nil }, noLetter},
-		"opening":               {func(s *State) { s.Work = Opening }, opens},
+		"opening":               {func(s *State) { s.Work = Opening }, finds},
 		"cancelling":            {func(s *State) { s.Work = Cancelling }, cancels},
 		"closing":               {func(s *State) { s.Work = Closing }, closes},
 		"reading again":         {func(s *State) { s.Work = Listing }, reading},
@@ -86,7 +86,7 @@ func TestChooseStatus(t *testing.T) {
 		s := ready()
 		test.change(&s)
 		c := ChooseOf(s, now)
-		texts := c.Status.Text + "|" + c.Empty
+		texts := c.Status.Text + "|" + c.Progress.Text + "|" + c.Empty
 		for _, n := range c.Notices {
 			texts += "|" + n.Text
 		}
@@ -95,6 +95,28 @@ func TestChooseStatus(t *testing.T) {
 		}
 		if c.Download != (s.Driver != nil) || c.CanCancel != (s.Work == Opening) || c.CanChange != (s.Work != Opening && s.Work != Cancelling) {
 			t.Errorf("%s: %+v", what, c)
+		}
+	}
+}
+
+func TestProgress(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		work Work
+		step opening.Step
+		want Progress
+	}{
+		{Idle, opening.Step{Stage: opening.Unlocking}, Progress{}}, // left from the last time
+		{Opening, opening.Step{}, Progress{finds, -1}},
+		{Opening, opening.Step{Stage: opening.Unlocking}, Progress{unlocks, -1}},
+		{Opening, opening.Step{Stage: opening.Reading, Folder: "Documents", Index: 2, Count: 4, Done: 25, Total: 100}, Progress{"Reading the file lists: Documents (2 of 4)…", 0.25}},
+		{Opening, opening.Step{Stage: opening.Showing}, Progress{showsDrive, 1}},
+		{Cancelling, opening.Step{Stage: opening.Reading}, Progress{cancels, -1}},
+	} {
+		s := ready()
+		s.Work, s.Step = c.work, c.step
+		if got := ChooseOf(s, now).Progress; got != c.want {
+			t.Errorf("%v %+v: %+v", c.work, c.step, got)
 		}
 	}
 }

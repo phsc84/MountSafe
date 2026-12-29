@@ -40,9 +40,10 @@ func (b *Backup) Close() {
 // Open opens sets of the backup directory dir: it opens their part files and
 // those of the full backups they need, asks through u for the keys, and
 // checks the file lists as a restore does. label names the drive. onError
-// hears of every read that fails later. A cancelled question returns
-// interact.ErrCancelled.
-func Open(ctx context.Context, u interact.UI, dir string, sets []naming.BackupEntry, label string, onError func(path string, err error)) (*Backup, error) {
+// hears of every read that fails later. progress hears of every step, on
+// the goroutine of Open. A cancelled question returns interact.ErrCancelled.
+func Open(ctx context.Context, u interact.UI, dir string, sets []naming.BackupEntry, label string, onError func(path string, err error), progress func(Step)) (*Backup, error) {
+	progress(Step{Stage: Finding})
 	infos, err := catalog.Inventory(dir)
 	if err != nil {
 		return nil, err
@@ -82,23 +83,26 @@ func Open(ctx context.Context, u interact.UI, dir string, sets []naming.BackupEn
 		pairs = append(pairs, p)
 	}
 
+	progress(Step{Stage: Unlocking})
 	masters, err := unlock.KeySets(u, chosen, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer masters.Zero()
 
+	lists := o.lists(progress)
 	var sources []view.Source
 	for _, p := range pairs {
 		if err := ctx.Err(); err != nil {
 			return nil, interact.ErrCancelled
 		}
-		s, err := p.set.source(p.base, masters[p.set.Header.KeySet.ID], b.cache)
+		s, err := p.set.source(p.base, masters[p.set.Header.KeySet.ID], b.cache, lists)
 		if err != nil {
 			return nil, forMountSafe(err)
 		}
 		sources = append(sources, *s)
 	}
+	progress(Step{Stage: Showing})
 	if b.Tree, err = view.New(label, sources, onError); err != nil {
 		return nil, err
 	}
@@ -159,6 +163,28 @@ func (o *opener) open(info *catalog.SetInfo) (*openSet, error) {
 	return s, nil
 }
 
+// lists counts the file lists of the opened sets while they are read.
+type lists struct {
+	step   Step
+	report func(Step)
+}
+
+func (o *opener) lists(report func(Step)) *lists {
+	l := &lists{step: Step{Stage: Reading, Count: len(o.opened)}, report: report}
+	for _, s := range o.opened {
+		l.step.Total += s.Trailer.ManifestLength
+	}
+	return l
+}
+
+// next reports that the list of s is read now, after those before it.
+func (l *lists) next(s *openSet) {
+	l.step.Folder = s.Header.DirectoryName
+	l.step.Index++
+	l.report(l.step)
+	l.step.Done += s.Trailer.ManifestLength
+}
+
 // hashOf is the hash of a header that was read before; nil if there is none.
 func hashOf(h *container.Header) []byte {
 	encoded, err := h.Encode()
@@ -176,15 +202,15 @@ func (o *opener) close() {
 
 // source reads and checks the file lists as a restore does (core spec 7.5),
 // and prepares the reading of the content.
-func (s *openSet) source(base *openSet, master []byte, cache *blocks.Cache) (*view.Source, error) {
-	if err := s.read(master, cache); err != nil {
+func (s *openSet) source(base *openSet, master []byte, cache *blocks.Cache, l *lists) (*view.Source, error) {
+	if err := s.read(master, cache, l); err != nil {
 		return nil, err
 	}
 	src := &view.Source{Name: s.Header.DirectoryName, Created: s.Header.Created().UnixNano(), List: s.list, Data: s.data}
 	if base == nil {
 		return src, nil
 	}
-	if err := base.read(master, cache); err != nil {
+	if err := base.read(master, cache, l); err != nil {
 		return nil, problem.Errorf("The full backup of %s can't be used: %w.", base.Header.Date, err)
 	}
 	if err := checkBaseLink(s.Header, base.Header, base.listSum); err != nil {
@@ -199,10 +225,11 @@ func (s *openSet) source(base *openSet, master []byte, cache *blocks.Cache) (*vi
 
 // read reads the file list of the set and prepares the reading of its data
 // section, once.
-func (s *openSet) read(master []byte, cache *blocks.Cache) error {
+func (s *openSet) read(master []byte, cache *blocks.Cache, l *lists) error {
 	if s.data != nil {
 		return nil
 	}
+	l.next(s)
 	keys, err := s.SectionKeys(master)
 	if err != nil {
 		return err

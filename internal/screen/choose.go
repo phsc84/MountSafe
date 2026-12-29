@@ -42,6 +42,8 @@ type State struct {
 	// Letters are the free drive letters.
 	Letters []string
 	Work    Work
+	// Step is how far the opening has come.
+	Step opening.Step
 	// OpenErr is why the last attempt to open a backup failed.
 	OpenErr error
 }
@@ -63,6 +65,13 @@ type FolderRow struct {
 	Usable, Ticked         bool
 }
 
+// Progress is a line over a bar. Fraction is from 0 to 1, or negative while
+// nobody knows how long it takes.
+type Progress struct {
+	Text     string
+	Fraction float64
+}
+
 // Choose is the page for choosing a backup.
 type Choose struct {
 	Dir     string
@@ -76,8 +85,10 @@ type Choose struct {
 	// CanTick is whether there are boxes the user may tick.
 	CanTick bool
 	// Status is beside the buttons: what is going on, or what is missing.
-	Status  Notice
-	CanOpen bool
+	Status Notice
+	// Progress is that of the opening; without a text there is none.
+	Progress Progress
+	CanOpen  bool
 	// CanCancel shows Cancel; CanChange is false while the choice is fixed.
 	CanCancel, CanChange bool
 }
@@ -107,7 +118,8 @@ func ChooseOf(s State, now time.Time) Choose {
 		}
 	}
 	c.Status = status(s, c.Folders, ticked)
-	c.CanOpen = c.Status.Text == "" && ticked > 0 && s.Driver == nil
+	c.Progress = progress(s)
+	c.CanOpen = !busy && c.Status.Text == "" && ticked > 0 && s.Driver == nil
 	return c
 }
 
@@ -145,10 +157,8 @@ func empty(s State) string {
 func status(s State, folders []FolderRow, ticked int) Notice {
 	info := func(text string) Notice { return Notice{text, view.ToneSecondary, view.GlyphNone} }
 	switch {
-	case s.Work == Opening:
-		return info(opens)
-	case s.Work == Cancelling:
-		return info(cancels)
+	case s.Work == Opening || s.Work == Cancelling:
+		return Notice{} // Progress says it
 	case s.Work == Closing:
 		return info(closes)
 	case s.Work == Listing && len(s.Runs) > 0:
@@ -163,6 +173,25 @@ func status(s State, folders []FolderRow, ticked int) Notice {
 		return Notice{noLetter, view.ToneError, view.GlyphNone}
 	}
 	return Notice{}
+}
+
+// progress says how far the opening has come.
+func progress(s State) Progress {
+	switch {
+	case s.Work == Cancelling:
+		return Progress{cancels, -1}
+	case s.Work != Opening:
+		return Progress{}
+	}
+	switch p := s.Step; p.Stage {
+	case opening.Unlocking:
+		return Progress{unlocks, -1}
+	case opening.Reading:
+		return Progress{fmt.Sprintf(readsLists, p.Folder, p.Index, p.Count), float64(p.Done) / float64(max(p.Total, 1))}
+	case opening.Showing:
+		return Progress{showsDrive, 1}
+	}
+	return Progress{finds, -1}
 }
 
 func driverText(err error) string {

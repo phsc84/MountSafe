@@ -149,7 +149,7 @@ func newSource(t *testing.T) *source {
 
 func (s *source) open(t testing.TB, u interact.UI, sets ...naming.BackupEntry) (*Backup, error) {
 	t.Helper()
-	b, err := Open(context.Background(), u, s.backups, sets, "Test", func(path string, err error) { t.Logf("%s: %v", path, err) })
+	b, err := Open(context.Background(), u, s.backups, sets, "Test", func(path string, err error) { t.Logf("%s: %v", path, err) }, noStep)
 	if err == nil {
 		t.Cleanup(b.Close)
 	}
@@ -423,7 +423,7 @@ func TestPasswordQuestions(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Open(ctx, right(), s.backups, []naming.BackupEntry{s.full}, "", nil); !errors.Is(err, interact.ErrCancelled) {
+	if _, err := Open(ctx, right(), s.backups, []naming.BackupEntry{s.full}, "", nil, noStep); !errors.Is(err, interact.ErrCancelled) {
 		t.Errorf("cancelled after unlocking: %v", err)
 	}
 	// After every failure the files are free again.
@@ -503,7 +503,7 @@ func TestDamagedContent(t *testing.T) {
 	}
 
 	var reported []string
-	b, err := Open(context.Background(), right(), s.backups, []naming.BackupEntry{s.full}, "", func(p string, err error) { reported = append(reported, p) })
+	b, err := Open(context.Background(), right(), s.backups, []naming.BackupEntry{s.full}, "", func(p string, err error) { reported = append(reported, p) }, noStep)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -539,7 +539,7 @@ func TestNotThereAnyMore(t *testing.T) {
 	if _, err := s.open(t, right(), naming.BackupEntry{DirectoryName: "Other", ChainID: "ABC123", Date: "2026-10-01"}); err == nil {
 		t.Error("a set that isn't there was opened")
 	}
-	if _, err := Open(context.Background(), right(), filepath.Join(s.backups, "missing"), nil, "", nil); err == nil {
+	if _, err := Open(context.Background(), right(), filepath.Join(s.backups, "missing"), nil, "", nil, noStep); err == nil {
 		t.Error("a directory that isn't there was opened")
 	}
 	if _, err := job.DeleteParts(s.parts(t, s.full)); err != nil {
@@ -696,7 +696,7 @@ func TestCancelledOpening(t *testing.T) {
 	s := newSource(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	_, err := Open(ctx, &cancelling{right(), cancel}, s.backups, []naming.BackupEntry{s.diff}, "Test", nil)
+	_, err := Open(ctx, &cancelling{right(), cancel}, s.backups, []naming.BackupEntry{s.diff}, "Test", nil, noStep)
 	if !errors.Is(err, interact.ErrCancelled) {
 		t.Fatalf("got %v", err)
 	}
@@ -779,4 +779,33 @@ func TestSameFolderTwice(t *testing.T) {
 		t.Fatal("both were opened")
 	}
 	testutil.CheckMessage(t, err)
+}
+
+func noStep(Step) {}
+
+// TestSteps: the bar of the window goes on with every file list, that of the
+// full backup too, and only forwards.
+func TestSteps(t *testing.T) {
+	t.Parallel()
+	s := newSource(t)
+	var steps []Step
+	b, err := Open(context.Background(), right(), s.backups, []naming.BackupEntry{s.diff}, "", nil, func(p Step) { steps = append(steps, p) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	var stages []Stage
+	for _, p := range steps {
+		stages = append(stages, p.Stage)
+	}
+	if !slices.Equal(stages, []Stage{Finding, Unlocking, Reading, Reading, Showing}) {
+		t.Fatalf("%+v", steps)
+	}
+	first, second := steps[2], steps[3]
+	if first.Folder != "Documents" || first.Index != 1 || first.Count != 2 || first.Done != 0 || first.Total <= 0 {
+		t.Errorf("first list: %+v", first)
+	}
+	if second.Index != 2 || second.Total != first.Total || second.Done <= 0 || second.Done >= second.Total {
+		t.Errorf("second list: %+v", second)
+	}
 }

@@ -83,7 +83,7 @@ func (a *app) openChosen() {
 		}
 	})
 	a.run = &attempt{bridge: bridge, cancel: cancel}
-	a.state.Work, a.state.OpenErr = screen.Opening, nil
+	a.state.Work, a.state.Step, a.state.OpenErr = screen.Opening, opening.Step{}, nil
 	a.mu.Lock()
 	a.failed, a.failedPaths = nil, map[string]bool{}
 	a.mu.Unlock()
@@ -96,7 +96,7 @@ func (a *app) openChosen() {
 	}
 	a.work(func() func() {
 		defer cancel()
-		b, err := opening.Open(ctx, flow.NewUI(bridge, questions{a: a}), dir, sets, screen.DriveLabel(run.Created), a.readFailed)
+		b, err := opening.Open(ctx, flow.NewUI(bridge, questions{a: a}), dir, sets, screen.DriveLabel(run.Created), a.readFailed, a.stepped)
 		var d *winfsp.Drive
 		if err == nil {
 			if err = ctx.Err(); err == nil {
@@ -108,6 +108,14 @@ func (a *app) openChosen() {
 		}
 		return func() { a.openedOrNot(b, d, page, err) }
 	})
+}
+
+// stepped notes how far the opening has come. It is called from the worker.
+func (a *app) stepped(s opening.Step) {
+	a.mu.Lock()
+	a.step = s
+	a.mu.Unlock()
+	win32.PostMessage(a.hwnd, msgStep, 0, 0) //nolint:errcheck // fails only when the window is gone
 }
 
 // openedOrNot goes on after an attempt to open a backup.
@@ -205,11 +213,11 @@ func (a *app) closeNow() {
 		return func() {
 			a.open = nil
 			a.state.Work = screen.Idle
+			if !a.closing {
+				a.list() // first, else Open is enabled for a moment and a click on it is lost
+			}
 			a.refresh()
 			a.focus()
-			if !a.closing {
-				a.list()
-			}
 		}
 	})
 }

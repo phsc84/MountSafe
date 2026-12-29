@@ -31,6 +31,7 @@ $Ids = [ordered]@{
   All       = 211
   None      = 212
   Split     = 213
+  Progress  = 214
   Show      = 301
   Close     = 302
   Files     = 303
@@ -65,6 +66,14 @@ function Snap($hwnd, [string]$name) {
 $failures = 0
 function Fail([string]$what) { "FAILED: $what" | Out-Host; $script:failures++ }
 function Check([bool]$ok, [string]$what) { if ($ok) { "ok: $what" | Out-Host } else { Fail $what } }
+# Select-Row selects a row and looks whether it is: about one accSelect in ten
+# does nothing, without an error. The keyboard and the mouse always work.
+function Select-Row($list, [int]$index) {
+  Wait-Until {
+    Select-ListItem $list $index
+    [int][U]::SendMessage($list, 0x100C, [IntPtr]-1, [IntPtr]2) -eq $index  # LVM_GETNEXTITEM, LVNI_SELECTED
+  } 10 "row $index to be selected" | Out-Null
+}
 function Height-Of([string]$name) {
   $r = New-Object U+RECT; [U]::GetWindowRect((Find-Control $main $name), [ref]$r) | Out-Null
   $r.B - $r.T
@@ -119,7 +128,7 @@ try {
   $about = Wait-Until { Find-Window $p.Id "#32770" } 10 "About"
   Snap $about "about"
   Click-TaskButton $p.Id "OK"
-  # Until it is gone, the main window is disabled and takes no selection.
+  # Until it is gone, the main window is disabled.
   Wait-Until { -not (Find-Window $p.Id "#32770") } 10 "About to close" | Out-Null
 
   # The bar between the lists. Where it stops, both lists keep three rows.
@@ -143,11 +152,13 @@ try {
   # The differential, with a wrong password first.
   $list = Find-Control $main Runs
   $diff = 0; while ($runs[$diff] -notlike "*Documents*") { $diff++ }
-  Select-ListItem $list $diff
+  Select-Row $list $diff
   Check (@(Get-ListRows (Find-Control $main Folders))[0] -like "*Differential*") "the newest backup of Documents is the differential"
   Click-Control $main Open
   $dlg = Wait-Until { Dialog } 30 "the password dialog"
   Snap $dlg "password"
+  Check ([bool](Find-Control $main Progress)) "a bar shows the progress of the opening"
+  Snap $main "opening"
   Fill-Dialog $dlg @("wrong password")
   $dlg = Wait-Until { $d = Dialog; if ($d -and $d -ne $dlg) { $d } } 30 "the second question"
   Snap $dlg "wrong-password"
@@ -197,11 +208,11 @@ try {
   $dlg = Wait-Until { Dialog } 30 "the password dialog"
   [U]::PostMessage($dlg, 0x0111, [IntPtr]470, [IntPtr]::Zero) | Out-Null
   Wait-Until { -not (Dialog) -and (Find-Control $main Open -Enabled) } 20 "the end of the opening" | Out-Null
-  Check $true "Cancel ends the opening"
+  Check (-not (Find-Control $main Progress)) "Cancel ends the opening, and the bar is gone"
 
   # The other folder; the window is closed while the backup is open.
   $other = 0; while (@(Get-ListRows $list)[$other] -notlike "*Pictures*") { $other++ }
-  Select-ListItem $list $other
+  Select-Row $list $other
   $letter = Open-Backup @($Password)
   Close-Explorer $letter
   Check ([IO.File]::Exists("$letter\Pictures\photo.bin") -and -not [IO.Directory]::Exists("$letter\Documents")) "only the chosen backup is on the drive"

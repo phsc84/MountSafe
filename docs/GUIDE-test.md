@@ -55,3 +55,4 @@ Build with `.\scripts\build-dev.ps1`; the program is `sandbox\MountSafe.exe`. Mo
 | 22 | Drag the bar between **Backups** and **Folders to open** up and down | The lists change their heights without flickering; each keeps at least three rows |
 | 23 | **Deselect all**, then tick one folder and open the backup | Only this folder is on the drive |
 | 24 | **Select all** | All folders are ticked again |
+| 25 | Open a backup on the NAS with all folders | A bar moves the whole time, and the line above it says what is going on. With the file lists, the bar fills up |

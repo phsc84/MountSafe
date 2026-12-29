@@ -26,12 +26,14 @@ const (
 	idAll
 	idNone
 	idSplit
+	idProgress
 )
 
 const (
 	letterWidth = 70 // DIPs
 	// minRows is the fewest rows a list shows, however the user drags.
-	minRows = 3
+	minRows   = 3
+	barHeight = 8 // DIPs
 )
 
 // choosePage is the page to choose a backup.
@@ -53,6 +55,9 @@ type choosePage struct {
 	// upper one.
 	split   *widget.Splitter
 	runsTop int32
+	// step and bar show how far an opening has come.
+	step win32.HWND
+	bar  *widget.ProgressBar
 }
 
 func newChoosePage(a *app, t *widget.Theme) (*choosePage, error) {
@@ -87,6 +92,13 @@ func newChoosePage(a *app, t *widget.Theme) (*choosePage, error) {
 	p.folders = newList(t, panel, idFolders, screen.FoldersName, screen.FolderColumns, 2, 0)
 	win32.ListSetupPlain(p.folders, true)
 	win32.ListEnableInfoTips(p.folders)
+	p.step = panel.PathLabel(" ", widget.TextBody, pal.Text)
+	if p.bar, err = widget.NewProgressBar(panel.HWND()); err != nil {
+		return nil, err
+	}
+	panel.Adopt(p.bar.HWND())
+	win32.SetControlID(p.bar.HWND(), idProgress)
+	win32.SetAccessibleName(p.bar.HWND(), screen.ProgressName)
 	p.about = panel.LinkButton(screen.ButtonAbout, idAbout)
 	p.status = panel.Label(" ", widget.TextBody, pal.TextSecondary)
 	win32.SetControlID(p.status, idStatus)
@@ -218,6 +230,9 @@ func (p *choosePage) update(v screen.Choose) {
 	setText(p.status, v.Status.Text)
 	p.panel.SetColor(p.status, toneColor(p.t.Palette, v.Status.Tone))
 
+	setText(p.step, v.Progress.Text)
+	p.bar.Set(v.Progress.Fraction)
+
 	// The focus must not stay on a control that is disabled now.
 	if f := win32.Focus(); f == p.open && !v.CanOpen || f == p.cancel && !v.CanCancel || (f == p.all || f == p.none) && !v.CanTick {
 		win32.SetFocus(p.runs)
@@ -303,6 +318,15 @@ func (p *choosePage) layout() {
 	win32.SetWindowPos(p.status, middle(s, row.Rest(), labelHeight))
 	a.Bottom(bigGap)
 
+	working := p.shown.Progress.Text != ""
+	win32.SetVisible(p.step, working)
+	win32.SetVisible(p.bar.HWND(), working)
+	if working {
+		win32.SetWindowPos(p.bar.HWND(), a.Bottom(barHeight))
+		a.Bottom(gap / 2)
+		win32.SetWindowPos(p.step, a.Bottom(labelHeight))
+		a.Bottom(gap)
+	}
 	p.layoutLists(a)
 }
 

@@ -44,6 +44,7 @@ One window.
 | MS-3 | **Open** opens all folders of the chosen run, or only those the user leaves ticked. **Select all** and **Deselect all** above the folders set all ticks at once. |
 | MS-3a | **A bar between the two lists** sets their heights, as on Create backup in RestoreSafe. Both lists keep at least three rows. The height is kept until the program ends. |
 | MS-4 | **Unlock:** the same questions as a restore: password, YubiKey, recovery code. |
+| MS-4a | **While it opens**, a line and a bar say what is going on: looking for the files, unlocking, reading the file lists (which folder, how many of how many), showing the drive. The bar shows how much of the file lists is read; as long as nobody knows how long it takes, it only moves. **Cancel** works all the time. |
 | MS-5 | **Drive:** the first free letter from `M:` on, leaving out the letters of network drives that Windows remembers but hasn't connected; the user can choose another. Explorer opens it. Each backed-up folder is a top-level folder, such as `M:\Documents`. The drive is named after the date of the run. |
 | MS-6 | While a backup is open, the window names the run and the drive, and says that RestoreSafe can't clean up or delete this backup meanwhile. It has **Show in Explorer** and **Close backup**. |
 | MS-7 | **Close backup**, or closing the window, removes the drive. If files on it are open, MountSafe says so and asks first. |
