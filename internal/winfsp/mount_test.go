@@ -279,14 +279,18 @@ func TestOnlyThisUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	want, err := windows.SecurityDescriptorFromString("D:P(A;;0x1200a9;;;" + user.User.Sid.String() + ")")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range []string{root, root + "Documents", root + `Documents\big.bin`} {
 		sd, err := windows.GetNamedSecurityInfo(p, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
 		if err != nil {
 			t.Fatal(err)
 		}
-		text := sd.String()
-		if want := "D:P(A;;0x1200a9;;;" + user.User.Sid.String() + ")"; !strings.HasSuffix(text, want) {
-			t.Errorf("%s: %s", p, text)
+		// Both as Windows writes them: it shortens the SIDs of some users.
+		if text := sd.String(); !strings.HasSuffix(text, want.String()) {
+			t.Errorf("%s: %s, want %s", p, text, want)
 		}
 	}
 }
