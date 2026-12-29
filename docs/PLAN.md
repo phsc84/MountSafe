@@ -23,6 +23,7 @@ Next free ID: MT-18.
 - 2026-12-28 (Q1): The ZIP doesn't contain the installer of WinFsp, but links to its page: nobody installs an outdated driver from an old ZIP.
 - 2026-12-28 (Q2): The backup doesn't close by itself when the PC is locked: programs with open files would get errors.
 - 2026-12-29 (Q3): Version 1.0 needs quality level 3.
+- 2026-12-29: MountSafe becomes part of RestoreSafe with its version 2.5.0 (SF-94 to SF-97 in [its plan](https://github.com/phsc84/RestoreSafe/blob/dev/docs/PLAN.md)). MountSafe 1.0 is released all the same, once it is at level 3: it is useful now, and daily use tests the code before RestoreSafe takes it over. The decision of 2026-12-28 that RestoreSafe doesn't change holds for MountSafe as a separate program, so until then.
 
 # Done
 
