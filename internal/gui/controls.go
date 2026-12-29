@@ -2,6 +2,7 @@ package gui
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/phsc84/mountsafe/internal/screen"
 
@@ -34,6 +35,11 @@ func buttonWidth(t *widget.Theme, h win32.HWND) int32 {
 func linkWidth(t *widget.Theme, text string) int32 {
 	w, _ := t.Fonts.Measure(text, widget.TextBody)
 	return w + t.Scale.Px(2*widget.LinkPadding+2)
+}
+
+// accessLinkWidth is linkWidth for a text that marks its access key with &.
+func accessLinkWidth(t *widget.Theme, text string) int32 {
+	return linkWidth(t, strings.ReplaceAll(text, "&", ""))
 }
 
 // newList creates a list with columns on the panel.

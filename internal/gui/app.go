@@ -60,8 +60,11 @@ type app struct {
 	state screen.State
 	// letter is the drive letter the user chose, "" for the first free one.
 	letter string
-	run    *attempt
-	open   *openBackup
+	// runsHeight is the height in DIPs the user dragged the list of backups
+	// to, 0 until then. It outlives a new choosePage.
+	runsHeight int32
+	run        *attempt
+	open       *openBackup
 	// closing is set when the window closes as soon as the work is done.
 	closing bool
 	// listing counts the readings of the backup directory; only the last

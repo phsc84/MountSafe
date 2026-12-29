@@ -28,6 +28,9 @@ $Ids = [ordered]@{
   Download  = 208
   About     = 209
   Status    = 210
+  All       = 211
+  None      = 212
+  Split     = 213
   Show      = 301
   Close     = 302
   Files     = 303
@@ -62,6 +65,20 @@ function Snap($hwnd, [string]$name) {
 $failures = 0
 function Fail([string]$what) { "FAILED: $what" | Out-Host; $script:failures++ }
 function Check([bool]$ok, [string]$what) { if ($ok) { "ok: $what" | Out-Host } else { Fail $what } }
+function Height-Of([string]$name) {
+  $r = New-Object U+RECT; [U]::GetWindowRect((Find-Control $main $name), [ref]$r) | Out-Null
+  $r.B - $r.T
+}
+# Drag-Split drags the bar between the lists by $y pixels; the messages of the
+# mouse are relative to the bar, which moves along.
+function Drag-Split([int]$y) {
+  $bar = Find-Control $main Split
+  [U]::PostMessage($bar, 0x0201, [IntPtr]1, [IntPtr](2 -shl 16)) | Out-Null
+  [U]::PostMessage($bar, 0x0200, [IntPtr]1, [IntPtr]((2 + $y) -shl 16)) | Out-Null
+  Start-Sleep -Milliseconds 300
+  [U]::PostMessage($bar, 0x0202, [IntPtr]::Zero, [IntPtr](2 -shl 16)) | Out-Null
+  Start-Sleep -Milliseconds 300
+}
 function Dialog { Find-Window $p.Id "MountSafeInputDialog" }
 
 # Open-Backup clicks Open and gives the passwords in turn.
@@ -104,6 +121,24 @@ try {
   Click-TaskButton $p.Id "OK"
   # Until it is gone, the main window is disabled and takes no selection.
   Wait-Until { -not (Find-Window $p.Id "#32770") } 10 "About to close" | Out-Null
+
+  # The bar between the lists. Where it stops, both lists keep three rows.
+  $runsHigh = Height-Of Runs; $foldersHigh = Height-Of Folders
+  Drag-Split 40
+  Check ((Height-Of Runs) -gt $runsHigh -and (Height-Of Runs) + (Height-Of Folders) -eq $runsHigh + $foldersHigh) "the bar makes the list of backups higher and that of folders lower"
+  Snap $main "dragged"
+  Drag-Split 5000
+  $least = Height-Of Folders
+  Drag-Split -5000
+  Check ($least -gt 50 -and [Math]::Abs((Height-Of Runs) - $least) -le 2) "the bar leaves both lists some rows ($least pixels)"
+  Drag-Split ($runsHigh - (Height-Of Runs))
+
+  # All folders at once.
+  Click-Control $main None
+  Check (-not (Find-Control $main Open -Enabled) -and (Text-Of $main Status) -like "Tick at least*") "Deselect all leaves nothing to open"
+  Snap $main "none"
+  Click-Control $main All
+  Check ([bool](Find-Control $main Open -Enabled) -and -not (Text-Of $main Status).Trim()) "Select all ticks them again"
 
   # The differential, with a wrong password first.
   $list = Find-Control $main Runs

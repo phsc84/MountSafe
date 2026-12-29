@@ -13,7 +13,7 @@ Opens a backup made by [RestoreSafe](https://github.com/phsc84/RestoreSafe) as a
 ## Use
 
 1. Start `MountSafe.exe`. If RestoreSafe's `config.yaml` is in the same folder, MountSafe takes the backup directory from it. Otherwise choose it with **Browse…**.
-2. Choose a backup. If you don't need all of its folders, remove the ticks of the others.
+2. Choose a backup. If you don't need all of its folders, remove the ticks of the others, or use **Deselect all** and tick the ones you need.
 3. Click **Open** and unlock the backup as in RestoreSafe. Explorer shows the drive.
 4. When you are done, click **Close backup** or close the window. The drive disappears.
 

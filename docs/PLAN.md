@@ -16,7 +16,7 @@
 | MT-11 | **Mutation testing** of the critical packages, for quality level 3. It runs only on GitHub, so after MT-10 | Developer | Open |
 | MT-12 | **`sync v2.4.0`** once RestoreSafe 2.4.0 is released; until then the copy is of a commit before it | Developer | Waits |
 
-Next free ID: MT-13.
+Next free ID: MT-15.
 
 # Questions for the owner
 
@@ -42,3 +42,5 @@ Next free ID: MT-13.
 | MT-6 | The folders and files of a backup, compared with a restore |
 | MT-7 | The read-only drive for one user |
 | MT-8 | The window, the icon, and a scripted test |
+| MT-13 | A bar between the two lists to change their heights (owner, 2026-12-29) |
+| MT-14 | **Select all** and **Deselect all** for the folders (owner, 2026-12-29) |

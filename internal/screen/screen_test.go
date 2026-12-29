@@ -135,6 +135,57 @@ func TestChosen(t *testing.T) {
 	}
 }
 
+// TestTickAll: a folder that can't be opened stays without a tick.
+func TestTickAll(t *testing.T) {
+	t.Parallel()
+	for selected, usable := range []int{2, 1, 0} {
+		s := ready()
+		s.Selected = selected
+		for _, on := range []bool{false, true, false} {
+			s.TickAll(on)
+			want := 0
+			if on {
+				want = usable
+			}
+			if got := len(s.Chosen()); got != want {
+				t.Errorf("run %d, all %v: %d folders, want %d", selected, on, got, want)
+			}
+			c := ChooseOf(s, now)
+			if c.CanTick != (usable > 0) || c.CanOpen != (want > 0) {
+				t.Errorf("run %d, all %v: %+v", selected, on, c)
+			}
+		}
+	}
+	s := ready()
+	s.Work = Opening
+	if ChooseOf(s, now).CanTick {
+		t.Error("the boxes can be ticked during an opening")
+	}
+	s = State{Selected: -1}
+	s.TickAll(false)
+	if len(s.Off) != 0 || ChooseOf(s, now).CanTick {
+		t.Errorf("without a run: %+v", s)
+	}
+}
+
+func TestRunsHeight(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ room, dragged, least, want int32 }{
+		{500, 0, 90, 300}, // never dragged
+		{500, 200, 90, 200},
+		{500, 10, 90, 90},   // too far up
+		{500, 499, 90, 410}, // too far down
+		{200, 0, 90, 110},   // a small window
+		{100, 0, 90, 50},    // too small for both
+		{100, 300, 90, 50},
+		{0, 300, 90, 0},
+	} {
+		if got := RunsHeight(c.room, c.dragged, c.least); got != c.want {
+			t.Errorf("%+v: %d", c, got)
+		}
+	}
+}
+
 func TestOpen(t *testing.T) {
 	t.Parallel()
 	o := Opened{Created: now.Add(-time.Hour), Letter: "M:", Folders: []string{"Documents", "Pictures"}, Files: 1234, Size: 5 << 30}

@@ -13,6 +13,8 @@ const (
 
 	ButtonBrowse   = "&Browse…"
 	ButtonRefresh  = "&Refresh"
+	ButtonAll      = "Select &all"
+	ButtonNone     = "&Deselect all"
 	ButtonOpen     = "&Open"
 	ButtonCancel   = "Cancel"
 	ButtonDownload = "&Get WinFsp…"

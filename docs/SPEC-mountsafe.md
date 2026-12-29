@@ -41,7 +41,8 @@ One window.
 |---|---|
 | MS-1 | **Backup directory:** taken from the `config.yaml` beside `MountSafe.exe`, if there is one. MountSafe only reads that file. If it can't, the window says why. Otherwise the user chooses the directory with **Browse…**. Nothing is remembered after the program ends. |
 | MS-2 | **List:** the backup runs, newest first, with their folders. Incomplete sets, and differentials without their full backup, are listed but can't be opened, and the list says why. |
-| MS-3 | **Open** opens all folders of the chosen run, or only those the user leaves ticked. |
+| MS-3 | **Open** opens all folders of the chosen run, or only those the user leaves ticked. **Select all** and **Deselect all** above the folders set all ticks at once. |
+| MS-3a | **A bar between the two lists** sets their heights, as on Create backup in RestoreSafe. Both lists keep at least three rows. The height is kept until the program ends. |
 | MS-4 | **Unlock:** the same questions as a restore: password, YubiKey, recovery code. |
 | MS-5 | **Drive:** the first free letter from `M:` on, leaving out the letters of network drives that Windows remembers but hasn't connected; the user can choose another. Explorer opens it. Each backed-up folder is a top-level folder, such as `M:\Documents`. The drive is named after the date of the run. |
 | MS-6 | While a backup is open, the window names the run and the drive, and says that RestoreSafe can't clean up or delete this backup meanwhile. It has **Show in Explorer** and **Close backup**. |

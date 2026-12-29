@@ -23,9 +23,16 @@ const (
 	idDownload
 	idAbout
 	idStatus
+	idAll
+	idNone
+	idSplit
 )
 
-const letterWidth = 70 // DIPs
+const (
+	letterWidth = 70 // DIPs
+	// minRows is the fewest rows a list shows, however the user drags.
+	minRows = 3
+)
 
 // choosePage is the page to choose a backup.
 type choosePage struct {
@@ -39,9 +46,13 @@ type choosePage struct {
 	title, intro, dirLabel, dir, browse, refresh win32.HWND
 	notices                                      *notices
 	runsLabel, runs, empty, foldersLabel         win32.HWND
-	folders, letterLabel, letter                 win32.HWND
+	all, none, folders, letterLabel, letter      win32.HWND
 	open, cancel, status, about                  win32.HWND
 	letters                                      []string
+	// split is the bar between the two lists; runsTop is the top of the
+	// upper one.
+	split   *widget.Splitter
+	runsTop int32
 }
 
 func newChoosePage(a *app, t *widget.Theme) (*choosePage, error) {
@@ -64,7 +75,15 @@ func newChoosePage(a *app, t *widget.Theme) (*choosePage, error) {
 	p.runs = newList(t, panel, idRuns, screen.RunsName, screen.RunColumns, 2, 0)
 	win32.ListSetupPlain(p.runs, false)
 	p.empty = panel.Label(" ", widget.TextBody, pal.TextSecondary)
+	if p.split, err = widget.NewSplitter(t, panel.HWND(), pal.Surface); err != nil {
+		return nil, err
+	}
+	panel.Adopt(p.split.HWND())
+	win32.SetControlID(p.split.HWND(), idSplit)
+	p.split.OnMove = p.dragged
 	p.foldersLabel = panel.Label(screen.FoldersName, widget.TextStrong, pal.Text)
+	p.all = panel.AccessLinkButton(screen.ButtonAll, idAll)
+	p.none = panel.AccessLinkButton(screen.ButtonNone, idNone)
 	p.folders = newList(t, panel, idFolders, screen.FoldersName, screen.FolderColumns, 2, 0)
 	win32.ListSetupPlain(p.folders, true)
 	win32.ListEnableInfoTips(p.folders)
@@ -97,6 +116,9 @@ func (p *choosePage) command(id, code uint16) {
 		a.browse()
 	case idRefresh:
 		a.list()
+	case idAll, idNone:
+		a.state.TickAll(id == idAll)
+		a.refresh()
 	case idOpen:
 		a.openChosen()
 	case idCancel:
@@ -197,12 +219,14 @@ func (p *choosePage) update(v screen.Choose) {
 	p.panel.SetColor(p.status, toneColor(p.t.Palette, v.Status.Tone))
 
 	// The focus must not stay on a control that is disabled now.
-	if f := win32.Focus(); f == p.open && !v.CanOpen || f == p.cancel && !v.CanCancel {
+	if f := win32.Focus(); f == p.open && !v.CanOpen || f == p.cancel && !v.CanCancel || (f == p.all || f == p.none) && !v.CanTick {
 		win32.SetFocus(p.runs)
 	}
 	win32.Enable(p.open, v.CanOpen)
 	win32.SetVisible(p.cancel, v.CanCancel)
 	win32.Enable(p.cancel, v.CanCancel)
+	win32.Enable(p.all, v.CanTick)
+	win32.Enable(p.none, v.CanTick)
 	for _, h := range []win32.HWND{p.browse, p.refresh, p.runs, p.folders, p.letter} {
 		win32.Enable(h, v.CanChange)
 	}
@@ -279,23 +303,45 @@ func (p *choosePage) layout() {
 	win32.SetWindowPos(p.status, middle(s, row.Rest(), labelHeight))
 	a.Bottom(bigGap)
 
-	// Two thirds of the rest are for the backups.
-	folders := a.BottomPx(a.Height() * 2 / 5)
-	win32.SetWindowPos(p.runsLabel, a.Top(labelHeight))
-	a.Bottom(gap)
-	list := a.Rest()
-	win32.SetWindowPos(p.runs, list)
+	p.layoutLists(a)
+}
+
+// layoutLists shares the area between the two lists, with the splitter
+// between them.
+func (p *choosePage) layoutLists(a widget.Area) {
+	t, s := p.t, p.t.Scale
 	empty := p.shown.Empty != ""
-	win32.SetVisible(p.runs, !empty)
+	for _, h := range []win32.HWND{p.runs, p.split.HWND(), p.foldersLabel, p.all, p.none, p.folders} {
+		win32.SetVisible(h, !empty)
+	}
 	win32.SetVisible(p.empty, empty)
-	win32.SetWindowPos(p.empty, win32.Rect{Left: list.Left, Top: list.Top, Right: list.Right, Bottom: list.Top + s.Px(labelHeight)})
-	b := widget.NewArea(s, folders)
-	win32.SetWindowPos(p.foldersLabel, b.Top(labelHeight))
-	win32.SetWindowPos(p.folders, b.Rest())
-	win32.SetVisible(p.foldersLabel, !empty)
-	win32.SetVisible(p.folders, !empty)
+	win32.SetWindowPos(p.runsLabel, a.Top(labelHeight))
+	if empty {
+		win32.SetWindowPos(p.empty, a.Top(labelHeight))
+		return
+	}
+	p.runsTop = a.R.Top
+	room := a.Height() - s.Px(widget.SplitterHeight) - s.Px(labelHeight)
+	least := win32.ListViewHeight(p.runs, minRows) + 2*win32.SystemMetric(win32.SM_CXBORDER, uint32(s))
+	win32.SetWindowPos(p.runs, a.TopPx(screen.RunsHeight(room, s.Px(p.a.runsHeight), least)))
+	win32.SetWindowPos(p.split.HWND(), a.Top(widget.SplitterHeight))
+	row := widget.NewArea(s, a.Top(labelHeight))
+	win32.SetWindowPos(p.none, row.RightPx(accessLinkWidth(t, screen.ButtonNone)))
+	row.Right(gap)
+	win32.SetWindowPos(p.all, row.RightPx(accessLinkWidth(t, screen.ButtonAll)))
+	row.Right(gap)
+	win32.SetWindowPos(p.foldersLabel, row.Rest())
+	win32.SetWindowPos(p.folders, a.Rest())
 	fitColumns(t, p.runs, []int32{150, 0, 80, 0}, []int32{0, 3, 0, 2})
 	fitColumns(t, p.folders, []int32{0, 90, 80, 0}, []int32{2, 0, 0, 3})
+}
+
+// dragged lays the lists out for the splitter's new top.
+func (p *choosePage) dragged(top int32) {
+	s := p.t.Scale
+	p.a.runsHeight = max(s.Dip(top-p.runsTop), 1)
+	p.layout()
+	p.a.runsHeight = s.Dip(win32.WindowRect(p.runs).Height()) // as far as it got
 }
 
 // middle is the middle of r, dip high.

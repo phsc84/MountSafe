@@ -47,3 +47,11 @@ Build with `.\scripts\build-dev.ps1`; the program is `sandbox\MountSafe.exe`. Mo
 | 19 | Let the PC sleep while a backup is open, and wake it | The drive still works |
 | 20 | Make a backup with RestoreSafe while MountSafe has an older one open | The backup succeeds. If cleanup wanted to delete the open one, RestoreSafe warns |
 | 21 | Move the window to a screen with another scaling, if you have one | Sharp, nothing cut off |
+
+## 5. The lists
+
+| No. | Do | Expect |
+|---|---|---|
+| 22 | Drag the bar between **Backups** and **Folders to open** up and down | The lists change their heights without flickering; each keeps at least three rows |
+| 23 | **Deselect all**, then tick one folder and open the backup | Only this folder is on the drive |
+| 24 | **Select all** | All folders are ticked again |

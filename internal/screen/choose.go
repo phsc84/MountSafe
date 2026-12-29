@@ -73,6 +73,8 @@ type Choose struct {
 	// Empty is shown when there are no runs.
 	Empty   string
 	Folders []FolderRow
+	// CanTick is whether there are boxes the user may tick.
+	CanTick bool
 	// Status is beside the buttons: what is going on, or what is missing.
 	Status  Notice
 	CanOpen bool
@@ -100,6 +102,7 @@ func ChooseOf(s State, now time.Time) Choose {
 			if f.Ticked {
 				ticked++
 			}
+			c.CanTick = c.CanTick || f.Usable && c.CanChange
 			c.Folders = append(c.Folders, f)
 		}
 	}
@@ -219,6 +222,17 @@ func (s State) Chosen() (sets []naming.BackupEntry) {
 		}
 	}
 	return sets
+}
+
+// TickAll ticks or unticks all folders of the chosen run.
+func (s *State) TickAll(on bool) {
+	s.Off = map[naming.BackupEntry]bool{}
+	if on {
+		return
+	}
+	for _, e := range s.Chosen() {
+		s.Off[e] = true
+	}
 }
 
 // DriveLabel names the drive after the time of the backup; Windows takes at
