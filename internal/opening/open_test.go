@@ -20,6 +20,7 @@ import (
 	"github.com/phsc84/mountsafe/internal/blocks"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/catalog"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/container"
+	"github.com/phsc84/mountsafe/internal/restoresafe/format/manifest"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
 	"github.com/phsc84/mountsafe/internal/restoresafe/fsx"
 	"github.com/phsc84/mountsafe/internal/restoresafe/security/cryptox"
@@ -807,5 +808,69 @@ func TestSteps(t *testing.T) {
 	}
 	if second.Index != 2 || second.Total != first.Total || second.Done <= 0 || second.Done >= second.Total {
 		t.Errorf("second list: %+v", second)
+	}
+}
+
+// TestClosedBackup: nothing can be read after closing, not even what was
+// read before and lay in memory.
+func TestClosedBackup(t *testing.T) {
+	t.Parallel()
+	s := newSource(t)
+	b, err := s.open(t, right(), s.full)
+	if err != nil {
+		t.Fatal(err)
+	}
+	letter := b.Tree.Lookup(`\Documents\letter.txt`)
+	buf := make([]byte, 4)
+	if _, err := letter.ReadAt(buf, 0); err != nil || string(buf) != "Dear" {
+		t.Fatalf("%q, %v", buf, err)
+	}
+	b.Close()
+	if n, err := letter.ReadAt(buf, 0); n != 0 || !errors.Is(err, os.ErrClosed) {
+		t.Errorf("after closing: %d bytes, %v", n, err)
+	}
+}
+
+// TestIncompleteBackup: a backup without one of its files is refused, and
+// the message says why.
+func TestIncompleteBackup(t *testing.T) {
+	t.Parallel()
+	s := newSource(t)
+	parts := s.parts(t, s.full)
+	if err := os.Remove(parts[1]); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.open(t, right(), s.full)
+	if err == nil {
+		t.Fatal("it was opened")
+	}
+	testutil.CheckMessage(t, err)
+}
+
+// TestBaseLink: only the full backup a differential was made from will do.
+func TestBaseLink(t *testing.T) {
+	diff := func() *container.Header {
+		return &container.Header{SetType: manifest.SetTypeDiff, DirectoryName: "Data", ChainID: "ABC123", Date: "2026-10-02", BaseDate: "2026-10-01", DiffNumber: 1, BaseManifestSHA256: "sum", KeySet: container.KeySet{ID: "keys"}}
+	}
+	for what, change := range map[string]func(base *container.Header){
+		"":                func(*container.Header) {},
+		"a differential":  func(b *container.Header) { b.SetType = manifest.SetTypeDiff },
+		"another chain":   func(b *container.Header) { b.ChainID = "XYZ789" },
+		"another folder":  func(b *container.Header) { b.DirectoryName = "Other" },
+		"another date":    func(b *container.Header) { b.Date = "2026-09-30" },
+		"with other keys": func(b *container.Header) { b.KeySet.ID = "others" },
+	} {
+		base := &container.Header{SetType: manifest.SetTypeFull, DirectoryName: "Data", ChainID: "ABC123", Date: "2026-10-01", KeySet: container.KeySet{ID: "keys"}}
+		change(base)
+		err := checkBaseLink(diff(), base, "sum")
+		if (err == nil) != (what == "") {
+			t.Errorf("%q: %v", what, err)
+		}
+		if err != nil {
+			testutil.CheckMessage(t, err)
+		}
+	}
+	if checkBaseLink(diff(), &container.Header{SetType: manifest.SetTypeFull, DirectoryName: "Data", ChainID: "ABC123", Date: "2026-10-01", KeySet: container.KeySet{ID: "keys"}}, "other") == nil {
+		t.Error("another file list is accepted")
 	}
 }

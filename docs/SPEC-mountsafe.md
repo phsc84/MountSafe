@@ -141,7 +141,7 @@ In [tools/sync](../tools/sync/README.md); it reads RestoreSafe's repository and 
 | `internal/winfsp` | The connection to WinFsp (section 6) |
 | `internal/gui` | The window, with the toolkit of safekit; its dialogs for unlocking follow those of RestoreSafe |
 | `internal/architecture` | Tests of the structure, and that nothing writes |
-| `internal/testdrive` | A drive for the tests |
+| `internal/testdrive`, `internal/testdrive/letter` | A drive for the tests, and letters that no two tests get |
 | `cmd/mountsafe` | The program |
 | `tools/sync`, `tools/icon` | The tool of 8.2, and the one that makes the icon |
 

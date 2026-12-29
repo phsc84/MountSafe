@@ -18,12 +18,20 @@ import (
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/container"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/manifest"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
+	"github.com/phsc84/mountsafe/internal/restoresafe/security/cryptox"
 	"github.com/phsc84/mountsafe/internal/restoresafe/testutil"
 )
 
 // openSource writes files, backs them up and opens the backup, without the
 // checks of package opening.
 func openSource(t *testing.T, files map[string][]byte) *Source {
+	t.Helper()
+	return openDamaged(t, files, -1)
+}
+
+// openDamaged is openSource with the byte at of the data section changed in
+// the backup, if at isn't negative.
+func openDamaged(t *testing.T, files map[string][]byte, at int64) *Source {
 	t.Helper()
 	root := t.TempDir()
 	dir, backups := filepath.Join(root, "Data"), filepath.Join(root, "Backups")
@@ -57,6 +65,9 @@ func openSource(t *testing.T, files map[string][]byte) *Source {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if at >= 0 {
+		flip(t, names, set.Trailer.DataOffset+at)
+	}
 	parts, err := blocks.OpenParts(names)
 	if err != nil {
 		t.Fatal(err)
@@ -68,6 +79,26 @@ func openSource(t *testing.T, files map[string][]byte) *Source {
 		t.Fatal(err)
 	}
 	return &Source{Name: "Data", Created: 1, List: list, Data: data}
+}
+
+// flip changes the byte at of the part files together.
+func flip(t *testing.T, parts []string, at int64) {
+	t.Helper()
+	for _, name := range parts {
+		content, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if at < int64(len(content)) {
+			content[at] ^= 1
+			if err := os.WriteFile(name, content, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+		at -= int64(len(content))
+	}
+	t.Fatal("the backup is shorter")
 }
 
 func entryOf(t *testing.T, s *Source, name string) *manifest.Entry {
@@ -84,6 +115,7 @@ func entryOf(t *testing.T, s *Source, name string) *manifest.Entry {
 func contents() map[string][]byte {
 	return map[string][]byte{
 		"small": []byte("some text"),
+		"exact": bytes.Repeat([]byte("exactly 1 block\n"), blocks.Size/16),
 		"large": bytes.Repeat([]byte("0123456789abcde\n"), 3*blocks.Size/32), // 1.5 blocks
 	}
 }
@@ -104,6 +136,10 @@ func TestChecksum(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if n, err := tree.Lookup(`\Data\exact`).ReadAt(make([]byte, 1), 0); n != 0 || err == nil {
+		t.Errorf("a file of one block: %d bytes, %v", n, err)
+	}
+	failed = nil
 	small, large := tree.Lookup(`\data\SMALL`), tree.Lookup(`\Data\large`)
 	b := make([]byte, 3*blocks.Size)
 	for range 2 { // the second read doesn't forget it
@@ -162,9 +198,11 @@ func TestRandomThenWhole(t *testing.T) {
 func TestWrongPlace(t *testing.T) {
 	t.Parallel()
 	files := contents()
+	files["twin"] = files["small"]
 	change := map[string]func(s *Source){
 		"the header of another file": func(s *Source) { entryOf(t, s, "small").Offset = entryOf(t, s, "large").Offset },
 		"another size":               func(s *Source) { entryOf(t, s, "small").Size++ },
+		"another name":               func(s *Source) { entryOf(t, s, "small").Offset = entryOf(t, s, "twin").Offset },
 		"the middle of content":      func(s *Source) { at := *entryOf(t, s, "large").Offset + 5120; entryOf(t, s, "small").Offset = &at },
 		"behind the end":             func(s *Source) { at := s.Data.Size() + 512; entryOf(t, s, "small").Offset = &at },
 	}
@@ -175,7 +213,7 @@ func TestWrongPlace(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n, err := tree.Lookup(`\Data\small`).ReadAt(make([]byte, 5), 0); n != 0 || err == nil || errors.Is(err, io.EOF) {
+		if n, err := tree.Lookup(`\Data\small`).ReadAt(make([]byte, 5), 0); n != 0 || err == nil || !strings.Contains(err.Error(), "isn't where") {
 			t.Errorf("%s: %d bytes, %v", what, n, err)
 		}
 	}
@@ -235,6 +273,117 @@ func TestNewRefuses(t *testing.T) {
 	} {
 		if _, err := New("x", sources, nil); err == nil {
 			t.Errorf("%s: no error", what)
+		}
+	}
+}
+
+// TestErrorsAreReported: a read that succeeds, or ends with the file, isn't
+// an error for the window.
+func TestErrorsAreReported(t *testing.T) {
+	t.Parallel()
+	s := openSource(t, contents())
+	reported := 0
+	tree, err := New("x", []Source{*s}, func(string, error) { reported++ })
+	if err != nil {
+		t.Fatal(err)
+	}
+	small := tree.Lookup(`\Data\small`)
+	b := make([]byte, 100)
+	if n, err := small.ReadAt(b[:4], 5); err != nil || string(b[:n]) != "text" {
+		t.Errorf("%q, %v", b[:n], err)
+	}
+	if n, err := small.ReadAt(b, 0); !errors.Is(err, io.EOF) || string(b[:n]) != "some text" {
+		t.Errorf("past the end: %q, %v", b[:n], err)
+	}
+	if reported != 0 {
+		t.Errorf("%d errors reported", reported)
+	}
+}
+
+// TestDamagedBlock: a file with a damaged block says that the backup is
+// damaged, wherever the block is needed; one that fits into a block gives
+// nothing, although its beginning is all right.
+func TestDamagedBlock(t *testing.T) {
+	t.Parallel()
+	files := map[string][]byte{"a": make([]byte, blocks.Size*3/4), "b": make([]byte, blocks.Size*3/4), "c": []byte("c")}
+	s := openDamaged(t, files, blocks.Size+blocks.Size/10) // in block 1, where a isn't, b ends, and c is
+	reported := 0
+	tree, err := New("x", []Source{*s}, func(string, error) { reported++ })
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 5)
+	if n, err := tree.Lookup(`\Data\a`).ReadAt(b, 0); n != 5 || err != nil {
+		t.Errorf("a: %d bytes, %v", n, err)
+	}
+	for _, name := range []string{"b", "c"} {
+		if n, err := tree.Lookup(`\Data\`+name).ReadAt(b[:1], 0); n != 0 || !errors.Is(err, cryptox.ErrCorrupted) {
+			t.Errorf("%s: %d bytes, %v", name, n, err)
+		}
+	}
+	if reported != 2 {
+		t.Errorf("%d errors reported", reported)
+	}
+}
+
+// TestContentOfTheFullBackup: a file that didn't change is read from the full
+// backup, and is refused without it.
+func TestContentOfTheFullBackup(t *testing.T) {
+	t.Parallel()
+	full := openSource(t, contents())
+	diff := Source{Name: "Data", BaseList: full.List, BaseData: full.Data, List: &manifest.Manifest{}}
+	for _, e := range full.List.Entries {
+		e.Offset, e.Origin = nil, manifest.OriginFull
+		diff.List.Entries = append(diff.List.Entries, e)
+	}
+	tree, err := New("x", []Source{diff}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 9)
+	if _, err := tree.Lookup(`\Data\small`).ReadAt(b, 0); err != nil || string(b) != "some text" {
+		t.Errorf("%q, %v", b, err)
+	}
+	diff.BaseData = nil
+	if _, err := New("x", []Source{diff}, nil); err == nil {
+		t.Error("the content of the full backup is missing, and nobody says so")
+	}
+}
+
+// TestFolders: names are sorted without regard to case, the drive is as old
+// as its newest folder, and its size is that of its files.
+func TestFolders(t *testing.T) {
+	t.Parallel()
+	at := int64(0)
+	var list manifest.Manifest
+	for i, name := range []string{"b", "C", "a", "D"} {
+		list.Entries = append(list.Entries, manifest.Entry{Path: name, Type: manifest.TypeFile, Offset: &at, Size: int64(i + 1)})
+	}
+	tree, err := New("x", []Source{{Name: "Two", Created: 20, List: &list}, {Name: "one", Created: 10, List: &manifest.Manifest{}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for folder, want := range map[string]string{`\`: "one Two", `\two`: "a b C D", `\one`: ""} {
+		var names []string
+		for _, n := range tree.Lookup(folder).Children() {
+			names = append(names, baseName(n.Path()))
+		}
+		if got := strings.Join(names, " "); got != want {
+			t.Errorf("%s holds %q, want %q", folder, got, want)
+		}
+	}
+	if i := tree.Lookup(`\`).Info(); i.Created != 20 || i.Written != 20 {
+		t.Errorf("times of the drive: %d, %d", i.Created, i.Written)
+	}
+	if tree.Size() != 10 || tree.Files() != 4 {
+		t.Errorf("%d bytes in %d files", tree.Size(), tree.Files())
+	}
+}
+
+func TestListedName(t *testing.T) {
+	for name, want := range map[string]string{"Größe 😀": "Größe 😀", "half \xed\xa0\x80": "half \uFFFD\uFFFD\uFFFD"} {
+		if got := listedName(name); got != want {
+			t.Errorf("%q: %q, want %q", name, got, want)
 		}
 	}
 }
