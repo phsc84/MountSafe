@@ -48,6 +48,13 @@ func Mount(fs FS, letter string) (*Drive, error) {
 	if err != nil {
 		return nil, err
 	}
+	// WinFsp doesn't refuse a taken letter in every session: its drive would
+	// hide the other one, even C:.
+	if taken, err := letterTaken(letter); err != nil {
+		return nil, err
+	} else if taken {
+		return nil, ErrLetterTaken
+	}
 	sd, err := ownerReadsOnly()
 	if err != nil {
 		return nil, err
@@ -96,6 +103,18 @@ func Mount(fs FS, letter string) (*Drive, error) {
 
 // ErrLetterTaken says that another drive has the letter.
 var ErrLetterTaken = errors.New("the drive letter is in use")
+
+// letterTaken says whether a drive has the letter, such as "P:".
+func letterTaken(letter string) (bool, error) {
+	if len(letter) != 2 || letter[0] < 'A' || letter[0] > 'Z' || letter[1] != ':' {
+		return false, fmt.Errorf("%q is no drive letter", letter)
+	}
+	used, err := windows.GetLogicalDrives()
+	if err != nil {
+		return false, fmt.Errorf("Windows doesn't name the drives: %w", err)
+	}
+	return used&(1<<(letter[0]-'A')) != 0, nil
+}
 
 // Letter is the letter with its colon, such as "P:".
 func (d *Drive) Letter() string { return d.letter }

@@ -226,9 +226,25 @@ func TestLetterInUse(t *testing.T) {
 		}
 		t.Errorf("the same letter again: %v", err)
 	}
-	if second, err := Mount(newFakeFS(), "C:"); err == nil {
-		second.Close()
-		t.Error("C: could be used")
+}
+
+// TestLetterTaken asks before WinFsp does: where WinFsp accepts a taken
+// letter, its drive hides C: from all other tests.
+func TestLetterTaken(t *testing.T) {
+	if taken, err := letterTaken("C:"); !taken || err != nil {
+		t.Fatalf("C: is taken: %v, %v", taken, err)
+	}
+	for _, bad := range []string{"", "C", "c:", `C:\`, "1:"} {
+		if _, err := letterTaken(bad); err == nil {
+			t.Errorf("%q counts as a drive letter", bad)
+		}
+	}
+	needWinFsp(t)
+	if second, err := Mount(newFakeFS(), "C:"); !errors.Is(err, ErrLetterTaken) {
+		if err == nil {
+			second.Close()
+		}
+		t.Errorf("C: again: %v", err)
 	}
 }
 

@@ -79,13 +79,18 @@ function Height-Of([string]$name) {
   $r.B - $r.T
 }
 # Drag-Split drags the bar between the lists by $y pixels; the messages of the
-# mouse are relative to the bar, which moves along.
+# mouse are relative to the bar, which moves along. They are posted together:
+# in a pause between them, Windows reports where the real mouse is.
+Add-Type -Namespace Smoke -Name Mouse -MemberDefinition @'
+[DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+public static void Drag(IntPtr h, int y) {
+  PostMessage(h, 0x0201, (IntPtr)1, (IntPtr)(2 << 16));
+  PostMessage(h, 0x0200, (IntPtr)1, (IntPtr)((2 + y) << 16));
+  PostMessage(h, 0x0202, IntPtr.Zero, (IntPtr)(2 << 16));
+}
+'@
 function Drag-Split([int]$y) {
-  $bar = Find-Control $main Split
-  [U]::PostMessage($bar, 0x0201, [IntPtr]1, [IntPtr](2 -shl 16)) | Out-Null
-  [U]::PostMessage($bar, 0x0200, [IntPtr]1, [IntPtr]((2 + $y) -shl 16)) | Out-Null
-  Start-Sleep -Milliseconds 300
-  [U]::PostMessage($bar, 0x0202, [IntPtr]::Zero, [IntPtr](2 -shl 16)) | Out-Null
+  [Smoke.Mouse]::Drag((Find-Control $main Split), $y)
   Start-Sleep -Milliseconds 300
 }
 function Dialog { Find-Window $p.Id "MountSafeInputDialog" }
