@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2026-12-29: built; the owner tests passed |
+| Status | 2026-12-29: built; the owner tests passed; quality level 3 |
 | Goal | A separate program opens a RestoreSafe backup as a read-only drive in Windows Explorer |
 | Specification | [SPEC-mountsafe.md](SPEC-mountsafe.md), cited as "spec" |
 
@@ -10,11 +10,11 @@
 
 | ID | What | Who | State |
 |---|---|---|---|
-| MT-11 | **Mutation testing** of the critical packages, for quality level 3. It runs only on GitHub | Developer | Open |
 | MT-12 | **`sync v2.4.0`** once RestoreSafe 2.4.0 is released; until then the copy is of a commit before it | Developer | Waits |
 | MT-17 | **A lost click in the window test:** on the PC, 2 of about 190 simulated clicks on **Open** had no effect, though the button was enabled. The cause is unknown; perhaps somebody used the PC meanwhile. The test doesn't repeat the click, so that it shows if it happens again | Developer | Watch |
+| MT-18 | **Show in Explorer** asks Windows to open the drive from MountSafe's own process. If MountSafe crashed in that moment, it might stay behind and only a restart would end it, as in the tests of MT-11. Never seen in use. A separate `explorer.exe` would rule it out | Developer | Idea |
 
-Next free ID: MT-18.
+Next free ID: MT-19.
 
 # Decisions of the owner
 
@@ -43,3 +43,4 @@ Next free ID: MT-18.
 | MT-5 | The same on the NAS, beside a running RestoreSafe (passed 2026-12-29) |
 | MT-16 | The text while unlocking no longer speaks of a password only: a YubiKey alone takes as long (owner, 2026-12-29) |
 | MT-10 | The public repository on GitHub with the rules for `main` (2026-12-29) |
+| MT-11 | Mutation testing: 90.9 % of the deliberate bugs are noticed, so quality level 3 is reached (2026-12-29). The tests read a drive from another process now: one that crashes while it uses its own drive can't be ended |

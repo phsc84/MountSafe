@@ -1,5 +1,5 @@
 {
-  "commit": "6c973d8",
+  "commit": "7a8bd1d",
   "date": "2026-12-29",
   "checks": {
     "deadcode": [],
@@ -10,8 +10,8 @@
     "vet": []
   },
   "size": {
-    "files": 42,
-    "functions": 244,
+    "files": 45,
+    "functions": 256,
     "over": []
   },
   "coverage": {
@@ -21,15 +21,15 @@
     },
     "internal/blocks": {
       "statements": 200,
-      "reached": 190
+      "reached": 195
     },
     "internal/gui": {
-      "statements": 1057,
-      "reached": 717
+      "statements": 1106,
+      "reached": 764
     },
     "internal/opening": {
-      "statements": 148,
-      "reached": 135
+      "statements": 161,
+      "reached": 152
     },
     "internal/restoresafe/config": {
       "statements": 493,
@@ -156,20 +156,24 @@
       "reached": 119
     },
     "internal/screen": {
-      "statements": 124,
-      "reached": 124
+      "statements": 143,
+      "reached": 143
     },
     "internal/testdrive": {
-      "statements": 22,
+      "statements": 12,
+      "reached": 0
+    },
+    "internal/testdrive/letter": {
+      "statements": 23,
       "reached": 0
     },
     "internal/view": {
       "statements": 159,
-      "reached": 149
+      "reached": 157
     },
     "internal/winfsp": {
-      "statements": 253,
-      "reached": 237
+      "statements": 263,
+      "reached": 242
     },
     "tools/icon": {
       "statements": 68,
@@ -183,12 +187,90 @@
   "profiles": [
     "gui"
   ],
-  "mutation": null,
+  "mutation": {
+    "internal/blocks": {
+      "source": "96ec9b24241831bc",
+      "total": 173,
+      "tried": 150,
+      "killed": 143,
+      "survived": [
+        "cache.go:139 Cache.recycle: without b.buf, b.content = nil, nil",
+        "cache.go:65 Cache.get: without c.evict()",
+        "parts.go:126 part.read: return nil for the error os.ErrClosed (no test gets there)",
+        "parts.go:50 OpenParts: without p.Close() (no test gets there)",
+        "parts.go:51 OpenParts: return nil for the error problem.Errorf(\"The backup file %s can't be read: %w.\", problem.Pat... (no test gets there)",
+        "parts.go:83 Parts.Close: without f.file = nil",
+        "section.go:106 Section.Block: n >= s.count with >"
+      ]
+    },
+    "internal/opening": {
+      "source": "674cca90cc6b7e17",
+      "total": 103,
+      "tried": 103,
+      "killed": 95,
+      "survived": [
+        "open.go:151 opener.open: return nil for the error err (no test gets there)",
+        "open.go:156 opener.open: return nil for the error forMountSafe(err) (no test gets there)",
+        "open.go:161 opener.open: return nil for the error problem.Errorf(\"The backup %s changed while it was opened.\", info.E... (no test gets there)",
+        "open.go:220 openSet.source: return nil for the error err (no test gets there)",
+        "open.go:235 openSet.read: return nil for the error err (no test gets there)",
+        "open.go:242 openSet.read: return nil for the error err",
+        "open.go:72 Open: return nil for the error err (no test gets there)",
+        "open.go:80 Open: return nil for the error err (no test gets there)"
+      ]
+    },
+    "internal/view": {
+      "source": "d30c17a3c3929a52",
+      "total": 111,
+      "tried": 111,
+      "killed": 107,
+      "survived": [
+        "file.go:124 file.checkWhole: return nil for the error f.differs()",
+        "file.go:44 file.ReadAt: off >= f.size with >",
+        "file.go:95 file.open: f.header+r.n+f.size > f.data.Size() with >=",
+        "tree.go:79 New: winfsp.Fold(baseName(n.children[i].Path())) < winfsp.Fold(baseName(... with <="
+      ]
+    },
+    "internal/winfsp": {
+      "source": "67563368cab649e1",
+      "total": 183,
+      "tried": 150,
+      "killed": 124,
+      "survived": [
+        "callbacks.go:124 openNode: info.NormalizedName != nil && size <= info.NormalizedNameSize with ||",
+        "callbacks.go:124 openNode: not (info.NormalizedName != nil)",
+        "callbacks.go:124 openNode: not (size <= info.NormalizedNameSize)",
+        "callbacks.go:124 openNode: size <= info.NormalizedNameSize with <",
+        "callbacks.go:142 cleanup: node != nil && !node.Info().Dir with ||",
+        "callbacks.go:281 filetime: t < 0 with <=",
+        "library.go:107 functions: return nil for the error fmt.Errorf(\"WinFsp doesn't tell its version: %w\", windows.NTStatus(... (no test gets there)",
+        "library.go:110 functions: return nil for the error err (no test gets there)",
+        "library.go:125 functions: return nil for the error fmt.Errorf(\"WinFsp can't be used: %w\", err) (no test gets there)",
+        "library.go:82 load: errors.Is(err, windows.ERROR_MOD_NOT_FOUND) || errors.Is(err, windo... with &&",
+        "mount.go:114 letterTaken: return nil for the error fmt.Errorf(\"Windows doesn't name the drives: %w\", err) (no test gets there)",
+        "mount.go:127 Drive.Close: without syscall.SyscallN(d.lib.stop, d.handle)",
+        "mount.go:151 Drive.opened: d.open[n.ID()]-- for d.open[n.ID()]++",
+        "mount.go:168 ownerReadsOnly: return nil for the error fmt.Errorf(\"Windows doesn't name the current user: %w\", err) (no test gets there)",
+        "mount.go:173 ownerReadsOnly: return nil for the error fmt.Errorf(\"Windows can't restrict the drive to the current user: %... (no test gets there)",
+        "mount.go:60 Mount: return nil for the error err (no test gets there)",
+        "mount.go:72 Mount: without params.Version = uint16(unsafe.Sizeof(params))",
+        "mount.go:81 Mount: return nil for the error err (no test gets there)",
+        "mount.go:84 Mount: without d.pin.Pin(ops)",
+        "mount.go:86 Mount: without d.pin.Unpin() (no test gets there)",
+        "mount.go:87 Mount: return nil for the error fmt.Errorf(\"WinFsp can't create the drive: %w\", windows.NTStatus(st... (no test gets there)",
+        "mount.go:92 Mount: not (uint32(status) == statusObjectNameTaken) (no test gets there)",
+        "mount.go:93 Mount: return nil for the error ErrLetterTaken (no test gets there)",
+        "mount.go:95 Mount: return nil for the error fmt.Errorf(\"the drive letter %s can't be used: %w\", letter, windows... (no test gets there)",
+        "mount.go:98 Mount: without d.release() (no test gets there)",
+        "mount.go:99 Mount: return nil for the error fmt.Errorf(\"WinFsp can't start the drive: %w\", windows.NTStatus(sta... (no test gets there)"
+      ]
+    }
+  },
   "sources": {
-    "internal/blocks": "dcb39292740e0eef",
-    "internal/opening": "228acd83b1aed0f5",
-    "internal/view": "30b03c50c86c00cb",
-    "internal/winfsp": "0e501c8a7b696109"
+    "internal/blocks": "96ec9b24241831bc",
+    "internal/opening": "674cca90cc6b7e17",
+    "internal/view": "d30c17a3c3929a52",
+    "internal/winfsp": "67563368cab649e1"
   },
   "tests": [
     "internal/blocks TestLostConnection",
