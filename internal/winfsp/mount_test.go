@@ -197,9 +197,9 @@ func TestBrowseAndRead(t *testing.T) {
 			t.Errorf("the name in its original case: %q, %v", final, err)
 		}
 
-		var label [64]uint16
-		if err := windows.GetVolumeInformation(windows.StringToUTF16Ptr(root), &label[0], 64, nil, nil, nil, nil, 0); err != nil || windows.UTF16ToString(label[:]) != "Trial" {
-			t.Errorf("label %q, %v", windows.UTF16ToString(label[:]), err)
+		var label, system [64]uint16
+		if err := windows.GetVolumeInformation(windows.StringToUTF16Ptr(root), &label[0], 64, nil, nil, nil, &system[0], 64); err != nil || windows.UTF16ToString(label[:]) != "Trial" || !strings.HasSuffix(windows.UTF16ToString(system[:]), "MountSafe") {
+			t.Errorf("label %q, file system %q, %v", windows.UTF16ToString(label[:]), windows.UTF16ToString(system[:]), err)
 		}
 	})
 	end := hold(t, d.Letter()+`\Documents\big.bin`)
@@ -304,6 +304,11 @@ func TestLetterTaken(t *testing.T) {
 	if taken, err := letterTaken("C:"); !taken || err != nil {
 		t.Fatalf("C: is taken: %v, %v", taken, err)
 	}
+	for _, good := range []string{"A:", "Z:"} {
+		if _, err := letterTaken(good); err != nil {
+			t.Error(err)
+		}
+	}
 	for _, bad := range []string{"", "C", "c:", `C:\`, "1:"} {
 		if _, err := letterTaken(bad); err == nil {
 			t.Errorf("%q counts as a drive letter", bad)
@@ -315,8 +320,12 @@ func TestCloseRemovesTheDrive(t *testing.T) {
 	fs, _ := sample()
 	d := mount(t, fs)
 	end := hold(t, d.Letter()+`\Documents\big.bin`)
+	handle := d.handle
 	d.Close()
 	d.Close() // twice is allowed
+	if driveOf(handle) != nil {
+		t.Error("the next drive with this handle would get the old one")
+	}
 	if used, err := windows.GetLogicalDrives(); err != nil || used&(1<<(d.Letter()[0]-'A')) != 0 {
 		t.Errorf("the drive is still there (%v)", err)
 	}

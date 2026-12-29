@@ -3,6 +3,8 @@
 package winfsp
 
 import (
+	"encoding/binary"
+	"slices"
 	"testing"
 	"unsafe"
 
@@ -152,5 +154,92 @@ func TestFiletime(t *testing.T) {
 	fillInfo(&fi, n)
 	if fi.ChangeTime != fi.LastWriteTime || fi.AllocationSize != 4096 || fi.FileAttributes != windows.FILE_ATTRIBUTE_NORMAL {
 		t.Errorf("%+v", fi)
+	}
+}
+
+// TestFolderInParts: WinFsp asks for a folder in parts, each after the last
+// name of the part before. Together they are the whole folder, once.
+func TestFolderInParts(t *testing.T) {
+	needWinFsp(t)
+	lib, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := newFakeFS()
+	dir := fs.add(`\Folder`, nil, true)
+	all := []string{".", ".."}
+	for _, n := range []string{"!before the dots", "a", "B", "c"} { // "!" sorts before "."
+		fs.add(`\Folder\`+n, nil, false)
+		all = append(all, n)
+	}
+	handle := fakeDrive(t, fs)
+	driveOf(handle).lib = lib
+
+	// part returns the names after marker that fit, and whether the folder
+	// ends there.
+	part := func(id uint64, marker *uint16, length int) (names []string, end bool) {
+		buf := make([]byte, length)
+		var n uint32 = 99
+		if s := readDirectory(handle, uintptr(id), nil, marker, &buf[0], uintptr(length), &n); s != statusSuccess {
+			t.Fatalf("status %#x", s)
+		}
+		for off := 0; off+2 <= int(n); {
+			size := int(binary.LittleEndian.Uint16(buf[off:]))
+			if size == 0 {
+				return names, true
+			}
+			chars := buf[off+int(unsafe.Sizeof(dirInfoHeader{})) : off+size]
+			name := make([]uint16, len(chars)/2)
+			for i := range name {
+				name[i] = binary.LittleEndian.Uint16(chars[2*i:])
+			}
+			names = append(names, windows.UTF16ToString(name))
+			off += (size + 7) &^ 7
+		}
+		return names, false
+	}
+
+	if got, end := part(dir.ID(), nil, 4096); !slices.Equal(got, all) || !end {
+		t.Errorf("the whole folder: %q, end %v", got, end)
+	}
+	if got, end := part(fs.Lookup(`\`).ID(), nil, 4096); !slices.Equal(got, []string{"Folder"}) || !end {
+		t.Errorf("the root: %q, end %v", got, end)
+	}
+	for i, after := range all {
+		if got, end := part(dir.ID(), name(t, after), 4096); !slices.Equal(got, all[i+1:]) || !end {
+			t.Errorf("after %q: %q, end %v", after, got, end)
+		}
+	}
+	for _, length := range []int{150, 300, 450} { // room for one name, two, three
+		var got []string
+		var marker *uint16
+		for range 2 * len(all) {
+			names, end := part(dir.ID(), marker, length)
+			got = append(got, names...)
+			if end {
+				break
+			}
+			if len(names) == 0 {
+				t.Fatalf("%d bytes: nothing after %q", length, got)
+			}
+			marker = name(t, names[len(names)-1])
+		}
+		if !slices.Equal(got, all) {
+			t.Errorf("in parts of %d bytes: %q", length, got)
+		}
+	}
+}
+
+func TestDriveAndFileInfo(t *testing.T) {
+	fs := newFakeFS()
+	file := fs.add(`\file.txt`, []byte("content"), false)
+	handle := fakeDrive(t, fs)
+	var v volumeInfo
+	if s := getVolumeInfo(handle, &v); s != statusSuccess || v.TotalSize != 7 || v.FreeSize != 0 || windows.UTF16ToString(v.VolumeLabel[:v.VolumeLabelLength/2]) != "Trial" {
+		t.Errorf("the drive: %#x, %+v", s, v)
+	}
+	var fi fileInfo
+	if s := getFileInfo(handle, uintptr(file.ID()), &fi); s != statusSuccess || fi.FileSize != 7 || fi.IndexNumber != file.ID() {
+		t.Errorf("the file: %#x, %+v", s, fi)
 	}
 }
