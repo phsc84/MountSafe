@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/sys/windows"
+	"github.com/phsc84/mountsafe/internal/testdrive/letter"
 )
 
 // fakeFS is an invented file system in memory.
@@ -94,19 +94,9 @@ func needWinFsp(t *testing.T) {
 	}
 }
 
-// freeLetter returns an unused drive letter, from Y: down: a copied test
-// relies on Z: not being there.
+// freeLetter returns an unused drive letter, from Y: down, which no other
+// test gets until this one ends.
 func freeLetter(t *testing.T) string {
 	t.Helper()
-	used, err := windows.GetLogicalDrives()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for c := 'Y'; c > 'D'; c-- {
-		if used&(1<<(c-'A')) == 0 {
-			return string(c) + ":"
-		}
-	}
-	t.Skip("no free drive letter")
-	return ""
+	return letter.Reserve(t, 'Y', 'E')
 }

@@ -11,9 +11,13 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/phsc84/mountsafe/internal/restoresafe/security/cryptox"
+
+	"golang.org/x/sys/windows"
 )
 
 var (
@@ -244,8 +248,11 @@ func TestPartsAreProtected(t *testing.T) {
 
 func TestOpenPartsClosesAfterAnError(t *testing.T) {
 	paths := writeParts(t, random(10), 5, 5)
-	if _, err := OpenParts(append(paths, paths[0]+"-missing")); err == nil {
-		t.Fatal("a missing part")
+	if _, err := OpenParts(append(paths, paths[0]+"-missing")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a missing part: %v", err)
+	}
+	if _, err := OpenParts([]string{"a\x00b"}); !errors.Is(err, syscall.EINVAL) {
+		t.Fatalf("an impossible name: %v", err)
 	}
 	if err := os.Remove(paths[0]); err != nil {
 		t.Errorf("a part stayed open: %v", err)
@@ -282,8 +289,8 @@ func TestLostConnection(t *testing.T) {
 	if err := os.Rename(paths[0], paths[0]+"x"); err != nil {
 		t.Fatal(err)
 	}
-	if err := read(); err == nil {
-		t.Error("the file is gone")
+	if err := read(); !errors.Is(err, os.ErrClosed) { // why the read failed says more than the missing file
+		t.Errorf("the file is gone: %v", err)
 	}
 	if err := os.WriteFile(paths[0], content[:999], 0o600); err != nil {
 		t.Fatal(err)
@@ -350,8 +357,10 @@ func TestCloseOverwrites(t *testing.T) {
 	if slices.ContainsFunc(kept, func(b byte) bool { return b != 0 }) {
 		t.Error("the content is still in memory")
 	}
-	if _, err := s.ReadAt(make([]byte, 1), 0); !errors.Is(err, os.ErrClosed) {
-		t.Errorf("read after closing: %v", err)
+	for range 2 {
+		if _, err := s.ReadAt(make([]byte, 1), 0); !errors.Is(err, os.ErrClosed) {
+			t.Errorf("read after closing: %v", err)
+		}
 	}
 }
 
@@ -376,4 +385,157 @@ func FuzzReadAt(f *testing.F) {
 			t.Errorf("%d bytes at %d: %d, %v", n, off, c, err)
 		}
 	})
+}
+
+// TestPartOfNoUse: when the part can't be read after opening it again either,
+// the read fails, and the file that failed is closed.
+func TestPartOfNoUse(t *testing.T) {
+	paths := writeParts(t, random(1000), 1000)
+	p, err := OpenParts(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	// Another program locks the bytes, as a server can.
+	other, err := os.Open(paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if err := windows.LockFileEx(windows.Handle(other.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1000, 0, new(windows.Overlapped)); err != nil {
+		t.Fatal(err)
+	}
+	failed := p.files[0].file
+	if _, err := p.ReadAt(make([]byte, 10), 0); !errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
+		t.Errorf("locked bytes: %v", err)
+	}
+	if err := failed.Close(); !errors.Is(err, os.ErrClosed) {
+		t.Errorf("the file that failed stayed open: %v", err)
+	}
+	other.Close()
+	if _, err := p.ReadAt(make([]byte, 10), 0); err != nil {
+		t.Errorf("after the lock: %v", err)
+	}
+}
+
+// counting counts the reads that reach it.
+type counting struct {
+	r     io.ReaderAt
+	reads int
+}
+
+func (c *counting) ReadAt(p []byte, off int64) (int, error) {
+	c.reads++
+	return c.r.ReadAt(p, off)
+}
+
+// TestCacheKeepsTheLastUsed: the cache holds as many blocks as it may, drops
+// the one used longest ago, and overwrites it.
+func TestCacheKeepsTheLastUsed(t *testing.T) {
+	stored := encrypt(t, random(3*Size))
+	r := &counting{r: bytes.NewReader(stored)}
+	s, err := NewSection(r, 0, int64(len(stored)), key, headerHash, NewCache(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := s.cache
+	content := map[int64][]byte{}
+	for _, step := range []struct {
+		block int64
+		reads int
+	}{{0, 1}, {1, 2}, {0, 2}, {2, 3}, {0, 3}, {1, 4}} { // block 2 takes the place of 1, not of 0
+		if err := s.Block(step.block, func(b []byte) error { content[step.block] = b; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if r.reads != step.reads {
+			t.Errorf("after block %d: %d reads, want %d", step.block, r.reads, step.reads)
+		}
+		if step.reads == 3 && slices.ContainsFunc(content[1], func(b byte) bool { return b != 0 }) {
+			t.Fatal("the content of a dropped block is still in memory")
+		}
+	}
+	if len(c.free) != 1 {
+		t.Errorf("%d buffers are kept for the next blocks", len(c.free))
+	}
+	c.Close()
+	if len(c.free) != 0 || len(c.blocks) != 0 {
+		t.Errorf("after closing: %d buffers, %d blocks", len(c.free), len(c.blocks))
+	}
+}
+
+// TestCacheKeepsFewBuffers: blocks in use go over the limit, and afterwards
+// at most two of their buffers stay.
+func TestCacheKeepsFewBuffers(t *testing.T) {
+	s := section(t, encrypt(t, random(4*Size)), 1)
+	var use func(n int64) error
+	use = func(n int64) error {
+		if n == 4 {
+			return nil
+		}
+		return s.Block(n, func([]byte) error { return use(n + 1) })
+	}
+	if err := use(0); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.cache.recent) != 1 || len(s.cache.free) != 2 {
+		t.Errorf("%d blocks and %d free buffers", len(s.cache.recent), len(s.cache.free))
+	}
+}
+
+// waiting fails its reads once it may go on.
+type waiting struct{ goOn chan struct{} }
+
+func (w waiting) ReadAt([]byte, int64) (int, error) {
+	<-w.goOn
+	return 0, errors.New("the drive is gone")
+}
+
+// TestErrorForAllWhoWait: who waits for a block another goroutine reads gets
+// its error too, and nobody keeps the block.
+func TestErrorForAllWhoWait(t *testing.T) {
+	w := waiting{make(chan struct{})}
+	s, err := NewSection(w, 0, overhead+10, key, headerHash, NewCache(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	errs := make(chan error, 2)
+	for range 2 {
+		go func() { errs <- s.Block(0, func([]byte) error { return nil }) }()
+	}
+	uses := func() int {
+		s.cache.mu.Lock()
+		defer s.cache.mu.Unlock()
+		if b := s.cache.blocks[blockKey{s, 0}]; b != nil {
+			return b.uses
+		}
+		return 0
+	}
+	for end := time.Now().Add(10 * time.Second); uses() != 2; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("nobody waits")
+		}
+	}
+	close(w.goOn)
+	for range 2 {
+		if err := <-errs; err == nil {
+			t.Error("no error")
+		}
+	}
+	if len(s.cache.recent) != 0 || len(s.cache.free) != 1 {
+		t.Errorf("%d blocks and %d free buffers", len(s.cache.recent), len(s.cache.free))
+	}
+}
+
+// TestSectionRefuses: blocks that don't exist, and an impossible key.
+func TestSectionRefuses(t *testing.T) {
+	stored := encrypt(t, random(10))
+	s := section(t, stored, 1)
+	for _, n := range []int64{-1, 1, 2} {
+		if err := s.Block(n, func([]byte) error { return nil }); !errors.Is(err, io.EOF) {
+			t.Errorf("block %d: %v", n, err)
+		}
+	}
+	if _, err := NewSection(bytes.NewReader(stored), 0, int64(len(stored)), key[:5], headerHash, NewCache(1)); err == nil {
+		t.Error("a key of 5 bytes is accepted")
+	}
 }
