@@ -1,0 +1,21 @@
+# Builds and logs, and the Windows resources each build makes
+/dist/
+/sandbox/
+*.exe
+*.syso
+
+# Output of go test
+*.test
+*.prof
+cover.out
+coverage.out
+
+# Settings of the editor: only the shared ones
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+
+# Only in RestoreSafe: packed releases and logs of local runs
+*.zip
+*.log

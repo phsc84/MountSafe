@@ -1,0 +1,12 @@
+<!-- MountSafe, in the colors of RestoreSafe_dark.svg. -->
+<svg height="256px" width="256px" version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="-5.12 -5.12 522.24 522.24" stroke="#000000" stroke-width="7.68" stroke-linecap="round" stroke-linejoin="round">
+<!-- top -->
+<path fill="#707487" d="M112 70H400c17 0 29 9 34 24L512 262H0L78 94c5-15 17-24 34-24z"/>
+<!-- front -->
+<rect fill="#5B5D6E" x="0" y="214" width="512" height="228" rx="35.31"/>
+<!-- slot -->
+<path fill="none" stroke-width="36" d="M66 328H210"/>
+<!-- light -->
+<circle fill="#AFB9D2" cx="378" cy="328" r="80"/>
+<circle fill="#E7ECF8" cx="378" cy="328" r="42"/>
+</svg>

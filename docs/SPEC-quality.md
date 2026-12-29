@@ -1,0 +1,136 @@
+# Specification: quality and maturity
+
+| | |
+|---|---|
+| Status | Living |
+| Goal | Level 2 before the owner tests. **Proposed: level 3** for 1.0, as in the other programs; the owner decides (PLAN.md) |
+| Current state | [quality/REPORT.md](quality/REPORT.md) |
+| Same text in | RestoreSafe, TidySafe and DeskSafe; only the status and section 7 differ |
+
+## 1. Purpose
+
+Refactoring rounds ([SPEC-refactoring.md](SPEC-refactoring.md)) say how code is improved. This document says how good it has to be, how that is measured, and when to stop.
+
+- **Quality of the code** is measured by tools, at any time.
+- **Maturity of the program** shows only over time: in reviews that find nothing serious, and in real use.
+
+There is no overall score, because a good average would hide a weak place. The result is a level, and a level counts only when **every** condition in it, and in the levels below, is met. What was not measured, or was measured on older code, counts as not met.
+
+## 2. Levels
+
+| Level | Name | In short |
+|---|---|---|
+| 0 | – | A tool reports something, or a test fails |
+| 1 | Clean | The tools and tests find nothing, and they run before every merge |
+| 2 | Maintainable | Functions and files are small enough to understand, and the tests reach the code |
+| 3 | Proven | The tests notice deliberate bugs, each kind of failure has a test, and a full review found nothing serious |
+| 4 | Mature | The same again in a second review, and in 90 days of real use |
+
+## 3. Conditions
+
+The numbers are the same for all three projects. They are constants in the shared module [safekit](https://github.com/phsc84/safekit) (`internal/measure`), not settings. They may be corrected once, after the first complete measurement; after that they stay, so that reports can be compared.
+
+| Level | Condition | Target |
+|---|---|---|
+| 1 | `gofmt`, `go vet`, `staticcheck`, `govulncheck`, `deadcode`, tests; for every system the program is built for | 0 findings |
+| 1 | These checks run before every merge | yes |
+| 2 | Functions with a cyclomatic complexity over 20 | 0 without a reason |
+| 2 | Functions over 100 lines; files over 500 lines | 0 without a reason |
+| 2 | Test coverage of the program | 75 % |
+| 2 | Test coverage of each critical package | 90 % |
+| 3 | Deliberate bugs noticed by the tests of the critical packages (section 5) | 80 % |
+| 3 | Each operation that changes files has a test for a crash, a full disk, a missing drive and a cancel | all |
+| 3 | Serious defects found in the last full review | 0 |
+| 4 | Full reviews in a row without a serious defect | 2 |
+| 4 | The manual checklist passed | yes |
+| 4 | Days of real use without a serious defect | 90 |
+
+What the words mean:
+
+- **Complexity:** 1, and 1 more for each `if`, `for`, `case`, `&&` and `||`. It is about the number of ways through a function.
+- **Critical package:** it can lose, overwrite or expose data of the user. The list is in `project.json`.
+- **Coverage:** counts only the package's own tests. Code only the tests or tools use is left out of the total.
+- **Dead code:** a function that is unreachable on every system, tests included.
+- **Serious defect:** data is lost or damaged, private data is exposed, or a result is wrong and nobody is told. Whether the defect was ever seen in practice does not matter.
+- **Full review:** all critical packages are read with the checklist of SPEC-refactoring. A round about something else does not count.
+- **Missing drive:** the drive or folder goes away while the operation runs, or between two of its steps.
+
+**Reasons.** A long list or one sequence of steps can be clearer in one piece. Such a function or file may stay above a limit if `project.json` gives the reason. The exception holds up to the size it names; if the function grows, it is open again. Never split a function only to satisfy the number.
+
+## 4. The tool
+
+`quality` measures, rates and writes the report. It is a program of the shared module [safekit](https://github.com/phsc84/safekit), in the version of `go.mod`, and uses the Go standard library only.
+
+| Command (`go tool quality ...`) | Does | When |
+|---|---|---|
+| `check` | runs the tools and tests, and writes `results.json` and `REPORT.md` | start and end of a refactoring round, before a release |
+| `guard` | fails if a function or file went above a limit, or further above it, since the last `results.json`; takes seconds | before every merge |
+| `prepare`, `run`, `merge` | mutation testing (section 5) | when a critical package changed, before a release |
+| `report` | writes the report again | after a change of `evidence.json` |
+
+| File in `docs/quality` | Holds | Written by |
+|---|---|---|
+| `project.json` | systems, tool versions, critical packages, exceptions with their reasons | hand |
+| `evidence.json` | full reviews, start of real use, serious defects in use, manual checklist, the test for each failure | hand |
+| `results.json` | the last measurement | the tool |
+| `REPORT.md` | level, conditions, and what is open | the tool |
+
+In `evidence.json`, a failure without a test is `""`. One that cannot happen is `"n/a: "` with the reason. The tool checks that each test it names exists, but not what the test proves; a review does that.
+
+## 5. Deliberate bugs (mutation testing)
+
+### 5.1 Method
+
+Coverage says that a line ran, not that a test would notice if it were wrong. So the tool changes the program in small ways and runs the package's own tests on each change (a *mutant*). A test that fails has noticed it.
+
+The changes: a limit moved by one (`<` for `<=`), a condition turned around, `&&` for `||`, `++` for `--`, a call or an assignment left out, no error returned where there was one.
+
+- All mutants of a package are compiled into one test program and switched on one at a time. No file of the project is changed.
+- Up to 150 mutants per package are tried. Which ones depends only on the code of the package and its tests: the same state gives the same choice, and any change gives a new one. Otherwise tests written for the mutants of one choice would raise the number without saying anything about the others. A package counts by its number of mutants.
+- Each mutant runs only the tests that reach it. One that no test reaches counts as not noticed.
+- Each test must pass alone without a mutant, before and after the run, also several at once. Otherwise the package has no result.
+- A result belongs to one state of a package. If a Go file in it changes, tests included, the result is out of date.
+
+Some mutants change nothing that matters, so no test can notice them. That is why the target is 80 % and not 100 %.
+
+### 5.2 Where mutants may run
+
+**Never directly on a PC or Mac with real files.** A mutant of code that deletes, moves or overwrites files may do that to the wrong ones. `run` refuses to start except
+
+- on a GitHub runner, a virtual machine that is thrown away afterwards; or
+- on a Mac, in a sandbox in which the system forbids writing outside one folder. `run` tries to write to the home folder first and stops if that works.
+
+Some tests cannot pass inside a sandbox. For them, `sandbox` in `project.json` names a source file that is compiled differently into the test programs with mutants, or a test to leave out, with the reason. The program itself does not change, and a mutant that only a left-out test would notice counts as not noticed.
+
+## 6. Use
+
+1. **Before every merge**, `guard` and the checks of level 1 run.
+2. **A round** starts and ends with a complete measurement. Its items come from what the report shows as open for the next level, the critical packages first.
+3. **Stop** when the goal is reached. After that, a round starts only when a condition is no longer met, or for a full review before a release.
+4. **A serious defect** found in use goes into `evidence.json` with its date. The 90 days start again.
+5. **A full review** goes into `evidence.json` with the number of serious defects it found, also when that is 0.
+
+## 7. MountSafe
+
+- **Checks before a merge:** the CI job `static` runs `guard` as its last step ([SPEC-ci.md](SPEC-ci.md)). The coverage floors keep a package from getting worse; the 90 % here are the goal.
+- **The copy of RestoreSafe's code** in `internal/restoresafe` isn't measured here: RestoreSafe measures it. Its tests run here all the same. The single copied files `rs_*.go` count as MountSafe's.
+- **Critical packages:** those that decide which bytes a program gets, and who gets them: `blocks`, `view`, `opening` and `winfsp`.
+- **Operations:** MountSafe changes no files. The four failures are tested on opening a backup and on reading from the drive instead.
+- **Coverage of the window** comes from the script that drives it, not from Go tests:
+
+  ```powershell
+  go tool ci gui
+  go tool quality check -profile gui=sandbox\ci\gui\work\gui.cover
+  ```
+
+- **Mutants** run only on GitHub, one job per critical package ([mutation.yml](../.github/workflows/mutation.yml)). A push to a branch named `mutation/...` starts them:
+
+  ```powershell
+  git push origin HEAD:mutation/run
+  gh run list --workflow mutation.yml --limit 1      # its ID and state
+  gh run download <ID> --dir sandbox\mutation
+  go tool quality merge sandbox\mutation
+  git push origin --delete mutation/run
+  ```
+
+- **Manual checklist:** [GUIDE-test.md](GUIDE-test.md).

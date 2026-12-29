@@ -1,0 +1,62 @@
+{
+  "repository": "https://github.com/phsc84/RestoreSafe",
+  "release": "",
+  "commit": "f24557698d4952417eb00014660140b12ba3f521",
+  "root": ["embed.go", "config-SAMPLE.yaml"],
+  "packages": [
+    "problem", "fsx", "buildinfo", "logging", "config",
+    "security/cryptox", "security/password", "security/recovery", "security/yubikey",
+    "format/archive", "format/catalog", "format/container", "format/manifest", "format/naming", "format/setwriter",
+    "format/testdata",
+    "workflow/interact", "workflow/job", "workflow/keycheck", "workflow/plan", "workflow/health",
+    "workflow/unlock", "workflow/restorepoint", "workflow/backup", "workflow/restore",
+    "gui/flow", "gui/view",
+    "testutil"
+  ],
+  "files": {
+    "scripts/gui-test/GuiDriver.ps1": "scripts/gui-test/GuiDriver.ps1",
+    "internal/gui/rs_dialogs.go": "internal/gui/dialogs.go",
+    "internal/gui/rs_dialogwin.go": "internal/gui/dialogwin.go",
+    "internal/gui/rs_palette.go": "internal/gui/palette.go",
+    "internal/gui/rs_registry.go": "internal/gui/registry.go",
+    "internal/gui/rs_ringicon.go": "internal/gui/ringicon.go",
+    "internal/gui/rs_stack.go": "internal/gui/stack.go",
+    "internal/opening/rs_restorepoint.go": "internal/workflow/restorepoint/restorepoint.go"
+  },
+  "keep": {
+    "internal/opening/rs_restorepoint.go": ["checkBaseLink"]
+  },
+  "drop": {
+    "internal/gui/rs_dialogwin.go": ["dialogWindow.keepOnScreen"],
+    "internal/gui/rs_stack.go": ["stack.labeled", "labelColumn"],
+    "internal/gui/rs_dialogs.go": ["app.dialogOwner"],
+    "internal/gui/rs_palette.go": ["badgeColors", "segmentColor", "drawBadgeCell", "pathCellPadding", "drawPathCell", "rowBack"]
+  },
+  "replace": {
+    "internal/restoresafe/testutil/drive/drive.go": [
+      ["for letter := 'Z'; letter", "for letter := 'Y'; letter"]
+    ],
+    "scripts/gui-test/GuiDriver.ps1": [
+      ["Find-Window $procId \"RestoreSafeInputDialog\"","Find-Window $procId \"MountSafeInputDialog\""]
+    ],
+    "internal/gui/rs_dialogs.go": [
+      ["const credentialClass = \"RestoreSafeInputDialog\"","const credentialClass = \"MountSafeInputDialog\""],
+      ["d.Title = \"RestoreSafe\"","d.Title = \"MountSafe\""]
+    ],
+    "internal/restoresafe/config/config_test.go": [
+      ["filepath.Join(\"..\", \"..\", \"config-SAMPLE.yaml\")","filepath.Join(\"..\", \"config-SAMPLE.yaml\")"]
+    ],
+    "internal/restoresafe/config/fuzz_test.go": [
+      ["filepath.Join(\"..\", \"..\", \"config-SAMPLE.yaml\")","filepath.Join(\"..\", \"config-SAMPLE.yaml\")"]
+    ],
+    "internal/restoresafe/config/keys_test.go": [
+      ["filepath.Join(\"..\", \"..\", \"config-SAMPLE.yaml\")","filepath.Join(\"..\", \"config-SAMPLE.yaml\")"]
+    ],
+    "internal/restoresafe/security/password/password_test.go": [
+      ["filepath.Join(\"..\", \"..\", \"..\", \"THIRD_PARTY_LICENSES\")","filepath.Join(\"..\", \"..\", \"..\", \"..\", \"THIRD_PARTY_LICENSES\")"]
+    ],
+    "internal/opening/rs_restorepoint.go": [
+      ["// Package restorepoint decrypts a restore point (a full backup, or a\n// differential plus its full backup) and hands its files to restore or\n// verify; backup uses it to check the sets it has just written.\npackage restorepoint","package opening"]
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "programs": [
+    {"system": "windows/amd64", "package": "./cmd/mountsafe"}
+  ]
+}

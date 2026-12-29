@@ -1,0 +1,9 @@
+# Coverage floors per package, in % of statements. CI fails when a package
+# falls below its floor. Raise a floor when a package's coverage has risen for
+# good; never lower one without a reason in the plan. The copy of RestoreSafe's
+# code has its floors there.
+internal/blocks                  94
+internal/opening                 90
+internal/view                    92
+internal/winfsp                  90
+internal/screen                  90

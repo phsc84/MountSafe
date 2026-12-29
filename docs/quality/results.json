@@ -1,0 +1,200 @@
+{
+  "commit": "6c973d8",
+  "date": "2026-12-29",
+  "checks": {
+    "deadcode": [],
+    "gofmt": [],
+    "govulncheck": [],
+    "staticcheck": [],
+    "tests": [],
+    "vet": []
+  },
+  "size": {
+    "files": 42,
+    "functions": 244,
+    "over": []
+  },
+  "coverage": {
+    "cmd/mountsafe": {
+      "statements": 15,
+      "reached": 11
+    },
+    "internal/blocks": {
+      "statements": 200,
+      "reached": 190
+    },
+    "internal/gui": {
+      "statements": 1057,
+      "reached": 717
+    },
+    "internal/opening": {
+      "statements": 148,
+      "reached": 135
+    },
+    "internal/restoresafe/config": {
+      "statements": 493,
+      "reached": 470
+    },
+    "internal/restoresafe/format/archive": {
+      "statements": 760,
+      "reached": 704
+    },
+    "internal/restoresafe/format/catalog": {
+      "statements": 170,
+      "reached": 160
+    },
+    "internal/restoresafe/format/container": {
+      "statements": 432,
+      "reached": 416
+    },
+    "internal/restoresafe/format/manifest": {
+      "statements": 203,
+      "reached": 189
+    },
+    "internal/restoresafe/format/naming": {
+      "statements": 68,
+      "reached": 63
+    },
+    "internal/restoresafe/format/setwriter": {
+      "statements": 93,
+      "reached": 89
+    },
+    "internal/restoresafe/fsx": {
+      "statements": 313,
+      "reached": 297
+    },
+    "internal/restoresafe/gui/flow": {
+      "statements": 226,
+      "reached": 217
+    },
+    "internal/restoresafe/gui/view": {
+      "statements": 1841,
+      "reached": 1716
+    },
+    "internal/restoresafe/logging": {
+      "statements": 107,
+      "reached": 101
+    },
+    "internal/restoresafe/problem": {
+      "statements": 114,
+      "reached": 114
+    },
+    "internal/restoresafe/security/cryptox": {
+      "statements": 122,
+      "reached": 115
+    },
+    "internal/restoresafe/security/password": {
+      "statements": 98,
+      "reached": 98
+    },
+    "internal/restoresafe/security/recovery": {
+      "statements": 68,
+      "reached": 67
+    },
+    "internal/restoresafe/security/yubikey": {
+      "statements": 297,
+      "reached": 222
+    },
+    "internal/restoresafe/testutil": {
+      "statements": 121,
+      "reached": 0
+    },
+    "internal/restoresafe/testutil/drive": {
+      "statements": 36,
+      "reached": 29
+    },
+    "internal/restoresafe/testutil/filelock": {
+      "statements": 11,
+      "reached": 0
+    },
+    "internal/restoresafe/testutil/inventory": {
+      "statements": 11,
+      "reached": 0
+    },
+    "internal/restoresafe/testutil/scenario": {
+      "statements": 105,
+      "reached": 0
+    },
+    "internal/restoresafe/workflow/backup": {
+      "statements": 806,
+      "reached": 778
+    },
+    "internal/restoresafe/workflow/health": {
+      "statements": 345,
+      "reached": 332
+    },
+    "internal/restoresafe/workflow/interact": {
+      "statements": 41,
+      "reached": 41
+    },
+    "internal/restoresafe/workflow/interact/interacttest": {
+      "statements": 76,
+      "reached": 55
+    },
+    "internal/restoresafe/workflow/job": {
+      "statements": 285,
+      "reached": 263
+    },
+    "internal/restoresafe/workflow/keycheck": {
+      "statements": 25,
+      "reached": 25
+    },
+    "internal/restoresafe/workflow/plan": {
+      "statements": 338,
+      "reached": 323
+    },
+    "internal/restoresafe/workflow/restore": {
+      "statements": 226,
+      "reached": 217
+    },
+    "internal/restoresafe/workflow/restorepoint": {
+      "statements": 129,
+      "reached": 118
+    },
+    "internal/restoresafe/workflow/unlock": {
+      "statements": 130,
+      "reached": 119
+    },
+    "internal/screen": {
+      "statements": 124,
+      "reached": 124
+    },
+    "internal/testdrive": {
+      "statements": 22,
+      "reached": 0
+    },
+    "internal/view": {
+      "statements": 159,
+      "reached": 149
+    },
+    "internal/winfsp": {
+      "statements": 253,
+      "reached": 237
+    },
+    "tools/icon": {
+      "statements": 68,
+      "reached": 59
+    },
+    "tools/sync": {
+      "statements": 265,
+      "reached": 222
+    }
+  },
+  "profiles": [
+    "gui"
+  ],
+  "mutation": null,
+  "sources": {
+    "internal/blocks": "dcb39292740e0eef",
+    "internal/opening": "228acd83b1aed0f5",
+    "internal/view": "30b03c50c86c00cb",
+    "internal/winfsp": "0e501c8a7b696109"
+  },
+  "tests": [
+    "internal/blocks TestLostConnection",
+    "internal/opening TestCancelledOpening",
+    "internal/opening TestDriveGone",
+    "internal/winfsp TestCloseRemovesTheDrive",
+    "internal/winfsp TestKilled"
+  ]
+}
