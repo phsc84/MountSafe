@@ -1,5 +1,5 @@
 {
-  "commit": "7a8bd1d",
+  "commit": "96f94dd",
   "date": "2026-12-29",
   "checks": {
     "deadcode": [],
@@ -11,7 +11,7 @@
   },
   "size": {
     "files": 45,
-    "functions": 256,
+    "functions": 257,
     "over": []
   },
   "coverage": {
@@ -24,8 +24,8 @@
       "reached": 195
     },
     "internal/gui": {
-      "statements": 1106,
-      "reached": 764
+      "statements": 1118,
+      "reached": 770
     },
     "internal/opening": {
       "statements": 161,
@@ -168,8 +168,8 @@
       "reached": 0
     },
     "internal/view": {
-      "statements": 159,
-      "reached": 157
+      "statements": 155,
+      "reached": 153
     },
     "internal/winfsp": {
       "statements": 263,
@@ -204,7 +204,7 @@
       ]
     },
     "internal/opening": {
-      "source": "674cca90cc6b7e17",
+      "source": "21d04e702359bfae",
       "total": 103,
       "tried": 103,
       "killed": 95,
@@ -220,19 +220,18 @@
       ]
     },
     "internal/view": {
-      "source": "d30c17a3c3929a52",
-      "total": 111,
-      "tried": 111,
-      "killed": 107,
+      "source": "9309d49fa944734c",
+      "total": 108,
+      "tried": 108,
+      "killed": 105,
       "survived": [
         "file.go:124 file.checkWhole: return nil for the error f.differs()",
         "file.go:44 file.ReadAt: off >= f.size with >",
-        "file.go:95 file.open: f.header+r.n+f.size > f.data.Size() with >=",
-        "tree.go:79 New: winfsp.Fold(baseName(n.children[i].Path())) < winfsp.Fold(baseName(... with <="
+        "file.go:95 file.open: f.header+r.n+f.size > f.data.Size() with >="
       ]
     },
     "internal/winfsp": {
-      "source": "67563368cab649e1",
+      "source": "8f234dde02eaf7f8",
       "total": 183,
       "tried": 150,
       "killed": 124,
@@ -241,8 +240,7 @@
         "callbacks.go:124 openNode: not (info.NormalizedName != nil)",
         "callbacks.go:124 openNode: not (size <= info.NormalizedNameSize)",
         "callbacks.go:124 openNode: size <= info.NormalizedNameSize with <",
-        "callbacks.go:142 cleanup: node != nil && !node.Info().Dir with ||",
-        "callbacks.go:281 filetime: t < 0 with <=",
+        "callbacks.go:99 Drive.find: i >= 0 with >",
         "library.go:107 functions: return nil for the error fmt.Errorf(\"WinFsp doesn't tell its version: %w\", windows.NTStatus(... (no test gets there)",
         "library.go:110 functions: return nil for the error err (no test gets there)",
         "library.go:125 functions: return nil for the error fmt.Errorf(\"WinFsp can't be used: %w\", err) (no test gets there)",
@@ -251,9 +249,10 @@
         "mount.go:127 Drive.Close: without syscall.SyscallN(d.lib.stop, d.handle)",
         "mount.go:151 Drive.opened: d.open[n.ID()]-- for d.open[n.ID()]++",
         "mount.go:168 ownerReadsOnly: return nil for the error fmt.Errorf(\"Windows doesn't name the current user: %w\", err) (no test gets there)",
-        "mount.go:173 ownerReadsOnly: return nil for the error fmt.Errorf(\"Windows can't restrict the drive to the current user: %... (no test gets there)",
+        "mount.go:54 Mount: return nil for the error err (no test gets there)",
         "mount.go:60 Mount: return nil for the error err (no test gets there)",
         "mount.go:72 Mount: without params.Version = uint16(unsafe.Sizeof(params))",
+        "mount.go:77 Mount: return nil for the error err (no test gets there)",
         "mount.go:81 Mount: return nil for the error err (no test gets there)",
         "mount.go:84 Mount: without d.pin.Pin(ops)",
         "mount.go:86 Mount: without d.pin.Unpin() (no test gets there)",
@@ -268,9 +267,9 @@
   },
   "sources": {
     "internal/blocks": "96ec9b24241831bc",
-    "internal/opening": "674cca90cc6b7e17",
-    "internal/view": "d30c17a3c3929a52",
-    "internal/winfsp": "67563368cab649e1"
+    "internal/opening": "21d04e702359bfae",
+    "internal/view": "9309d49fa944734c",
+    "internal/winfsp": "8f234dde02eaf7f8"
   },
   "tests": [
     "internal/blocks TestLostConnection",
