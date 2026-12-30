@@ -145,6 +145,12 @@ func TestRestorePageListAFailedRunByItsLog(t *testing.T) {
 	if bar.Restore.Enabled || !strings.Contains(bar.Text, "The log says why") {
 		t.Fatalf("selection of a failed run %+v", bar)
 	}
+	// Its log is all there is to delete (BK-10, SF-101).
+	c := DeleteLogConfirm(bar)
+	if !bar.Delete.Enabled || bar.DeleteLog != "FAIL01" || bar.DeleteRun != "" || bar.DeleteSet != "" || !strings.HasPrefix(c.Instruction, "Delete the failed backup of ") || !strings.Contains(c.Content, "only its log is deleted") {
+		t.Fatalf("deleting a failed run: %+v, %+v", bar, c)
+	}
+	checkWriting(t, c)
 	o := CreatePageOf(&s, sc.Config, sc.Now)
 	if !strings.Contains(o.Folders.Note, "failed") || o.Folders.NoteTone != ToneError {
 		t.Fatalf("the Folders card tells of the failed run: %+v", o.Folders)

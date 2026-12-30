@@ -83,6 +83,9 @@ type RunGroup struct {
 	Placeholder string
 	// Deleted is set for a run whose sets were deleted by hand (BK-10).
 	Deleted bool
+	// LogOnly names what Delete… deletes of a run without sets, whose log is
+	// all that is left: "cancelled backup of today, 09:12"; "" for others.
+	LogOnly string
 }
 
 // RestorePage is everything the Restore backup page shows (GUI spec 7).
@@ -190,7 +193,7 @@ func problemLines(s *health.Snapshot, cfg *config.Config, now time.Time) []InfoL
 	openDir := &Button{Text: buttonOpenBackupDir, Action: ActionOpenBackupDir, Enabled: true}
 	for _, p := range s.Problems {
 		switch p.Code {
-		case interact.CodeBaseMissing, interact.CodeSetIncomplete, interact.CodeIncompleteNewest, interact.CodeVerifyFailed, interact.CodeSetFutureDate:
+		case interact.CodeBaseMissing, interact.CodeSetIncomplete, interact.CodeIncompleteNewest, interact.CodeIncompleteOlder, interact.CodeVerifyFailed, interact.CodeSetFutureDate:
 			h := problemHero(p, s, cfg, now, Button{})
 			line := InfoLine{Text: h.Title + ". " + h.Line, Tone: ToneWarning, Glyph: GlyphWarning}
 			if p.Status == interact.StatusError {
@@ -221,13 +224,13 @@ type groupAt struct {
 
 // groupsOf builds one group per run, newest first: the runs that wrote
 // sets, the runs whose log tells they failed or were cancelled without a
-// set, and the incomplete sets by day.
+// set, and the incomplete sets.
 func groupsOf(s *health.Snapshot, r *flow.Run, folder string, now time.Time) []RunGroup {
 	all := writtenRuns(s, r, folder, now)
 	if folder == AllFolders {
 		all = append(all, loggedRuns(s, now)...)
 	}
-	all = append(all, incompleteDays(s, r, folder, now)...)
+	all = append(all, incompleteSets(s, r, folder, now)...)
 
 	slices.SortStableFunc(all, func(a, b groupAt) int { return b.at.Compare(a.at) })
 	groups := make([]RunGroup, len(all))
@@ -307,35 +310,31 @@ func loggedRuns(s *health.Snapshot, now time.Time) []groupAt {
 		switch {
 		case deleted != nil:
 			g.Placeholder, g.Deleted = runDeletedSets, true
+			g.LogOnly = fmt.Sprintf(logOfDeleted, g.When)
 			g.Header = fmt.Sprintf(runDeleted, capitalize(g.When), ShortDay(deleted.Time, now))
 		case b.Result == logging.ResultFailed:
 			g.Header = fmt.Sprintf(runFailed, capitalize(g.When))
+			g.LogOnly = fmt.Sprintf(logOfFailed, g.When)
 		default:
 			g.Header = fmt.Sprintf(runCancelled, capitalize(g.When))
+			g.LogOnly = fmt.Sprintf(logOfCancelled, g.When)
 		}
 		out = append(out, groupAt{at, g})
 	}
 	return out
 }
 
-// incompleteDays are the incomplete sets of folder, by day.
-func incompleteDays(s *health.Snapshot, r *flow.Run, folder string, now time.Time) []groupAt {
-	byDay := map[string]*RunGroup{}
+// incompleteSets are the incomplete sets of folder. Each is a group of its
+// own, as it is selected and deleted alone (BK-4, SF-102).
+func incompleteSets(s *health.Snapshot, r *flow.Run, folder string, now time.Time) []groupAt {
+	var out []groupAt
 	for _, info := range s.Sets {
-		if info.Complete() || (folder != AllFolders && info.Entry.DirectoryName != folder) {
+		e := info.Entry
+		if info.Complete() || (folder != AllFolders && e.DirectoryName != folder) {
 			continue
 		}
-		g := byDay[info.Entry.Date]
-		if g == nil {
-			g = &RunGroup{Header: fmt.Sprintf(runIncomplete, info.Entry.Date)}
-			byDay[info.Entry.Date] = g
-		}
-		g.Rows = append(g.Rows, rowOf(s, info, r, now))
-	}
-	var out []groupAt
-	for day, g := range byDay {
-		at, _ := time.ParseInLocation("2006-01-02", day, time.Local)
-		out = append(out, groupAt{at, *g})
+		at, _ := time.ParseInLocation("2006-01-02", e.Date, time.Local)
+		out = append(out, groupAt{at, RunGroup{Header: fmt.Sprintf(runIncomplete, e.DirectoryName, e.Date), Rows: []BackupRow{rowOf(s, info, r, now)}}})
 	}
 	return out
 }

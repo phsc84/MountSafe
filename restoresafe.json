@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/phsc84/RestoreSafe",
   "release": "",
-  "commit": "f24557698d4952417eb00014660140b12ba3f521",
+  "commit": "e66a70ebe128fc9557d38157841ddc1a6279ad7e",
   "root": ["embed.go", "config-SAMPLE.yaml"],
   "packages": [
     "problem", "fsx", "buildinfo", "logging", "config",

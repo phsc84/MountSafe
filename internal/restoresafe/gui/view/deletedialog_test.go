@@ -142,7 +142,7 @@ func TestDeleteDialogOfOneFolder(t *testing.T) {
 }
 
 // TestRestorePageOffersDelete: Delete… for a run and for an incomplete set,
-// not for a run without sets.
+// not without a selection.
 func TestRestorePageOffersDelete(t *testing.T) {
 	t.Parallel()
 	p, _, _ := restorePageOf(t, scenario.Protected)
@@ -159,6 +159,9 @@ func TestRestorePageOffersDelete(t *testing.T) {
 			continue
 		}
 		set := gr.Rows[0].Set
+		if len(gr.Rows) != 1 || !strings.HasPrefix(gr.Header, "Unfinished backup of Docs from 20") {
+			t.Fatalf("an incomplete set is a group of its own: %+v", gr)
+		}
 		if bar := SelectionOf(inc, "", set); !bar.Delete.Enabled || bar.DeleteSet != set || bar.DeleteRun != "" || bar.Restore.Enabled {
 			t.Fatalf("incomplete set %+v", bar)
 		}
@@ -196,9 +199,14 @@ func TestRestorePageKeepsTheLogOfADeletedRun(t *testing.T) {
 		t.Fatalf("the deleted run with its log: %+v", g)
 	}
 	bar := SelectionOf(p, "DEL001", "")
-	if bar.Delete.Enabled || bar.Restore.Enabled || !strings.Contains(bar.Text, "its backups were deleted") {
+	if !bar.Delete.Enabled || bar.DeleteLog != "DEL001" || bar.DeleteRun != "" || bar.Restore.Enabled || !strings.Contains(bar.Text, "its backups were deleted") {
 		t.Fatalf("selection of a deleted run %+v", bar)
 	}
+	c := DeleteLogConfirm(bar)
+	if !strings.HasPrefix(c.Instruction, "Delete the log of the deleted backup of ") || !strings.Contains(c.Content, "which backups were deleted") {
+		t.Fatalf("deleting its log: %+v", c)
+	}
+	checkWriting(t, c)
 }
 
 // runningDeletion is a deletion of 4 sets, started.
@@ -257,6 +265,30 @@ func TestResultCardOfADeletion(t *testing.T) {
 
 	c = end(nil, context.Canceled, logging.RunFacts{Delete: &logging.Fact{Kind: logging.FactDelete, Result: logging.ResultCancelled, Removed: 1}})
 	if c.Tone != ToneNeutral || c.Title != "Deletion cancelled" || c.Lines[0] != "1 of 4 backups were deleted. Every differential that's left still has its full backup." {
+		t.Fatalf("cancelled: %+v", c)
+	}
+}
+
+// A deletion of a log alone counts no backups (BK-10, SF-101).
+func TestResultCardOfADeletedLog(t *testing.T) {
+	t.Parallel()
+	end := func(res *interact.Result, err error) *ResultCard {
+		m := runningDeletion()
+		r := m.Current()
+		r.What, r.Delete = "cancelled backup of 1 Sep, 09:12", &flow.DeletePlan{LogOnly: true}
+		m.Done(flow.End{Result: res, Err: err}, planNow.Add(time.Second))
+		return ResultCardOf(m.Current())
+	}
+	c := end(&interact.Result{}, nil)
+	if c.Tone != ToneSuccess || c.Title != "The cancelled backup of 1 Sep, 09:12 is deleted" || len(c.Lines) != 0 || c.Log != nil {
+		t.Fatalf("deleted: %+v", c)
+	}
+	checkWriting(t, c)
+	c = end(nil, errors.New("The log x.log can't be deleted: Windows denies access."))
+	if c.Tone != ToneError || c.Title != "Deletion failed" || len(c.Lines) != 1 {
+		t.Fatalf("failed: %+v", c)
+	}
+	if c = end(nil, context.Canceled); c.Title != "Deletion cancelled" || len(c.Lines) != 0 {
 		t.Fatalf("cancelled: %+v", c)
 	}
 }

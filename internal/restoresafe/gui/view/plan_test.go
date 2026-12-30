@@ -111,6 +111,22 @@ func TestBackupPlanSaysWhichNamesWindowsCantRestore(t *testing.T) {
 	checkWriting(t, v)
 }
 
+// Sockets, pipes and devices are left out with a warning (core spec 6.4.1,
+// SF-99).
+func TestBackupPlanSaysThatSpecialFilesAreLeftOut(t *testing.T) {
+	t.Parallel()
+	p := samplePlan()
+	p.Folders[0].Other, p.Folders[1].Other = 1, 3
+	v := BackupPlanOf(p, nil, &config.Config{}, planNow)
+	if !strings.HasSuffix(v.Rows[0].Why, ". 1 special file isn't backed up: a socket, pipe or device holds no data") || v.Rows[0].Tone != ToneWarning {
+		t.Fatalf("row %+v", v.Rows[0])
+	}
+	if !strings.HasSuffix(v.Rows[1].Why, ". 3 special files aren't backed up: sockets, pipes and devices hold no data") || v.Rows[1].Tone != ToneWarning {
+		t.Fatalf("row %+v", v.Rows[1])
+	}
+	checkWriting(t, v)
+}
+
 func TestBackupPlanButtons(t *testing.T) {
 	t.Parallel()
 	p := samplePlan()

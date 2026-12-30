@@ -161,6 +161,12 @@ func RecoveryCodeDialogOf(code []byte, _ interact.KeyPlan) CredentialDialog {
 	}
 }
 
+// CodeLeftNotice says that the copied recovery code couldn't be taken off the
+// clipboard, and what the user does about it (GUI spec 13.3); Yes closes it.
+func CodeLeftNotice() Confirm {
+	return Confirm{Instruction: codeLeftTitle, Content: codeLeft, Yes: buttonOK}
+}
+
 // The steps of creating keys (GUI spec CR-2).
 const (
 	keyStepPassword = iota

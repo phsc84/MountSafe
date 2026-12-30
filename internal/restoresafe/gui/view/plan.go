@@ -144,6 +144,10 @@ func planRow(f interact.FolderPlan, now time.Time) PlanRow {
 	if f.LeftOut > 0 {
 		row.Why += ". " + fmt.Sprintf(pick(f.LeftOut, planLeftOutOne, planLeftOut), Count(f.LeftOut))
 	}
+	if f.Other > 0 {
+		row.Why += ". " + fmt.Sprintf(pick(f.Other, planOtherOne, planOther), Count(f.Other))
+		row.Tone = ToneWarning
+	}
 	if f.BadNames > 0 {
 		row.Why += ". " + fmt.Sprintf(pick(f.BadNames, planBadNameOne, planBadNames), Count(f.BadNames))
 		row.Tone = ToneWarning

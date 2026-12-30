@@ -277,7 +277,7 @@ func (p proposal) plan(removes []catalog.SetInfo, details interact.Report) inter
 			}
 			size := p.est.folders[src.BackupName]
 			fp.EstimatedBytes, fp.AllBytes = size.likely, size.full
-			fp.LeftOut, fp.BadNames, fp.Online, fp.OnlineBytes = size.leftOut, size.badNames, size.online, size.onlineBytes
+			fp.LeftOut, fp.Other, fp.BadNames, fp.Online, fp.OnlineBytes = size.leftOut, size.other, size.badNames, size.online, size.onlineBytes
 		}
 		bp.Folders = append(bp.Folders, fp)
 	}

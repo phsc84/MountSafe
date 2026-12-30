@@ -27,11 +27,11 @@ const (
 	// walked.
 	kindFile entryKind = iota
 	kindDir
-	// kindLink is a name surrogate (symbolic link, junction, mount point):
-	// left out, never followed, counted and logged.
+	// kindLink is a name surrogate (symbolic link, junction, mount point) or
+	// an app alias: left out, never followed, counted and logged.
 	kindLink
-	// kindOther is a device, pipe or other non-file: left out, counted and
-	// logged.
+	// kindOther is a socket, pipe, device or other non-file: left out,
+	// counted and logged with a warning.
 	kindOther
 )
 
@@ -55,6 +55,28 @@ const (
 	attrRecallOnDataAccess = 0x00400000
 )
 
+// Reparse tags of entries that hold no data and can't be opened, although
+// they are no name surrogates (2.4.0 SF-99).
+const (
+	// reparseTagAppExecLink is an app alias, such as python.exe in
+	// %LOCALAPPDATA%\Microsoft\WindowsApps: it leads to the program of an app.
+	reparseTagAppExecLink = 0x8000001B
+	// The socket files of Windows and WSL, and WSL's pipes and devices.
+	reparseTagUnixSocket  = 0x80000023
+	reparseTagWSLPipe     = 0x80000024
+	reparseTagWSLCharDev  = 0x80000025
+	reparseTagWSLBlockDev = 0x80000026
+)
+
+// holdsNoData reports whether tag is one of a socket, pipe or device.
+func holdsNoData(tag uint32) bool {
+	switch tag {
+	case reparseTagUnixSocket, reparseTagWSLPipe, reparseTagWSLCharDev, reparseTagWSLBlockDev:
+		return true
+	}
+	return false
+}
+
 // kindOf classifies an entry from its attributes and its reparse tag (0
 // without reparse point); regular is whether os reports a regular file.
 func kindOf(attrs, tag uint32, regular bool) entryKind {
@@ -64,6 +86,10 @@ func kindOf(attrs, tag uint32, regular bool) entryKind {
 		return kindLink
 	case attrs&windows.FILE_ATTRIBUTE_DIRECTORY != 0:
 		return kindDir
+	case reparse && tag == reparseTagAppExecLink:
+		return kindLink
+	case reparse && holdsNoData(tag):
+		return kindOther
 	case reparse || regular:
 		return kindFile
 	}

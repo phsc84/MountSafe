@@ -59,7 +59,7 @@ func warningsOf(p Params, in inspection, s *Snapshot) []Problem {
 		out = append(out, overdue)
 	}
 	out = append(out, folderWarnings(s)...)
-	out = append(out, incompleteNewest(s.Folders, s.Sets)...)
+	out = append(out, incompleteSets(s.Folders, s.Sets)...)
 	for _, info := range plan.FutureDated(s.Sets, p.Now) {
 		out = append(out, Problem{Code: interact.CodeSetFutureDate, Status: interact.StatusWarn, Folder: info.Entry.DirectoryName, Set: info.Entry, Detail: problem.Format("%v", plan.FutureDatedError(info))})
 	}
@@ -238,10 +238,16 @@ func overdue(p Params, s *Snapshot) (Problem, bool) {
 	return out, out.Folder != ""
 }
 
-// incompleteNewest returns the incomplete sets that are newer than the
-// newest complete set of their folder: probably a crash. Older incomplete
-// sets are removed by the next backup's retention.
-func incompleteNewest(folders []FolderStatus, infos []catalog.SetInfo) []Problem {
+// incompleteSets returns the incomplete sets of the folders: those newer than
+// the newest complete set of their folder, probably from a crash, and the
+// older ones, which may be a backup that is being moved back. Retention
+// deletes neither (SF-98). An older full backup that a BASE_MISSING problem
+// names is left out: that problem says what to do.
+func incompleteSets(folders []FolderStatus, infos []catalog.SetInfo) []Problem {
+	named := make(map[naming.BackupEntry]bool)
+	for _, p := range baseMissing(infos) {
+		named[p.Set] = true
+	}
 	var out []Problem
 	for _, f := range folders {
 		var since time.Time
@@ -252,8 +258,12 @@ func incompleteNewest(folders []FolderStatus, infos []catalog.SetInfo) []Problem
 			if info.Entry.DirectoryName != f.BackupName || info.Err == nil || !catalog.IsIncomplete(info.Err) {
 				continue
 			}
-			if newestModTime(info.Parts).After(since) {
-				out = append(out, Problem{Code: interact.CodeIncompleteNewest, Status: interact.StatusWarn, Folder: f.BackupName, Set: info.Entry, Detail: problem.Format("%s → %v", info.Entry.String(), info.Err)})
+			code := interact.CodeIncompleteNewest
+			if !newestModTime(info.Parts).After(since) {
+				code = interact.CodeIncompleteOlder
+			}
+			if code == interact.CodeIncompleteNewest || !named[info.Entry] {
+				out = append(out, Problem{Code: code, Status: interact.StatusWarn, Folder: f.BackupName, Set: info.Entry, Detail: problem.Format("%s → %v", info.Entry.String(), info.Err)})
 			}
 		}
 	}

@@ -28,10 +28,11 @@ type SourceMeasure struct {
 	// leaves out, their size, by its manifest path; nil with a zero since.
 	// NewFolders tells from it what Changed misses.
 	Kept map[string]int64
-	// LeftOut counts the links and other entries the backup leaves out
-	// (core spec 6.4.1), BadNames the files and folders whose names Windows
-	// can't restore (5.2.1).
+	// LeftOut counts the links the backup leaves out, Other the sockets,
+	// pipes and devices (core spec 6.4.1), BadNames the files and folders
+	// whose names Windows can't restore (5.2.1).
 	LeftOut  int
+	Other    int
 	BadNames int
 	// Online counts the cloud files whose data is not on the device, and
 	// OnlineBytes their size: the backup downloads them by reading them.
@@ -90,8 +91,11 @@ func MeasureSource(opts BuildOptions, since time.Time) (SourceMeasure, error) {
 		case kind == kindDir:
 			list(path)
 			return nil
-		case kind != kindFile:
+		case kind == kindLink:
 			m.LeftOut++
+			return nil
+		case kind != kindFile:
+			m.Other++
 			return nil
 		}
 		if attributesOf(info)&attrRecallOnDataAccess != 0 {

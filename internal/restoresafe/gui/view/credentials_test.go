@@ -85,6 +85,17 @@ func TestNewKeysDialogsCountTheSteps(t *testing.T) {
 	checkWriting(t, NewPasswordDialogOf(mismatch, all))
 }
 
+// GUI spec 13.3: when the code stays on the clipboard, the user learns it and
+// what to do.
+func TestCodeLeftNotice(t *testing.T) {
+	t.Parallel()
+	n := CodeLeftNotice()
+	if n.Instruction != "Your recovery code is still on the clipboard" || !strings.Contains(n.Content, "Copy something else") || n.Yes != "OK" || n.No != "" {
+		t.Errorf("notice %+v", n)
+	}
+	checkWriting(t, n)
+}
+
 // SPEC-password 4: the hint, and why a password was refused.
 func TestNewPasswordDialogWordsTheStrengthRules(t *testing.T) {
 	t.Parallel()
