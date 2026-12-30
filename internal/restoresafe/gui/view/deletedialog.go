@@ -122,6 +122,16 @@ func DeleteDialogOf(s *health.Snapshot, bar ActionBar, now time.Time) (d DeleteD
 	return d, true
 }
 
+// DeleteLogConfirm asks before the log of a run without sets is deleted. No
+// backup is lost, so nothing has to be typed (BK-10, SF-101).
+func DeleteLogConfirm(bar ActionBar) Confirm {
+	c := Confirm{Instruction: fmt.Sprintf(deleteLogHeading, bar.What), Content: deleteLogContent, Yes: ButtonDeleteConfirm, No: ButtonDeleteCancel}
+	if bar.LogDeleted {
+		c.Content = deleteLogOfDeleted
+	}
+	return c
+}
+
 // setsToDelete returns the sets bar selects: those of a run, by folder, or
 // of its folder bar.DeleteFolder alone, or one incomplete set.
 func setsToDelete(s *health.Snapshot, bar ActionBar) []naming.BackupEntry {

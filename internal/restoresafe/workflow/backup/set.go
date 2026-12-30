@@ -109,9 +109,11 @@ func (o *operation) backupDirectory(ctx context.Context, rep interact.ProgressRe
 	if n := res.Stats.Vanished; n > 0 {
 		o.log.Info("  Deleted while the backup was running: %d file(s)/directory(s) (not in this backup)", n)
 	}
-	leftOut := res.Stats.Links + res.Stats.Other
-	if leftOut > 0 {
-		o.log.Info("  [%s] %d link(s) or other entries aren't backed up; RestoreSafe never follows a link (see above).", entry.DirectoryName, leftOut)
+	if n := res.Stats.Links; n > 0 {
+		o.log.Info("  [%s] %d link(s) aren't backed up; RestoreSafe never follows a link (see above).", entry.DirectoryName, n)
+	}
+	if n := res.Stats.Other; n > 0 {
+		o.log.Warn("  [%s] %d socket(s), pipe(s) or device(s) aren't backed up; they hold no data (see above).", entry.DirectoryName, n)
 	}
 	if n := res.Stats.BadNames; n > 0 {
 		o.log.Warn("  [%s] %d file(s) or folder(s) aren't backed up because Windows can't restore their names; rename them to back them up (see above).", entry.DirectoryName, n)
@@ -130,7 +132,7 @@ func (o *operation) backupDirectory(ctx context.Context, rep interact.ProgressRe
 		progress.Done, progress.Written = done.Load(), size
 		rep.Progress(progress)
 	}
-	return setStats{Skipped: res.Stats.Skipped, Stale: res.Stats.Stale, LeftOut: leftOut, BadNames: res.Stats.BadNames, Bytes: size, Read: done.Load(), Nonce: res.Header.FactNonce()}, nil
+	return setStats{Skipped: res.Stats.Skipped, Stale: res.Stats.Stale, LeftOut: res.Stats.Links, Other: res.Stats.Other, BadNames: res.Stats.BadNames, Bytes: size, Read: done.Load(), Nonce: res.Header.FactNonce()}, nil
 }
 
 // setStats is what backupDirectory reports about the set it wrote.
@@ -140,8 +142,9 @@ type setStats struct {
 	// Stale counts the files that could not be read and keep their older
 	// version from the full backup.
 	Stale int
-	// LeftOut counts the links and other entries the walk didn't record.
-	LeftOut int
+	// LeftOut counts the links the walk didn't record, Other the sockets,
+	// pipes and devices.
+	LeftOut, Other int
 	// BadNames counts the files and folders it left out because Windows
 	// can't restore their names.
 	BadNames int
@@ -151,6 +154,28 @@ type setStats struct {
 	Read int64
 	// Nonce is the set's FactNonce.
 	Nonce string
+}
+
+// warnings counts the kinds of warnings the set has. Only files that couldn't
+// be read hold back retention: what is left out by its name or because it
+// holds no data is left out by the next backup too.
+func (s setStats) warnings() int {
+	n := 0
+	for _, count := range []int{s.Skipped + s.Stale, s.BadNames, s.Other} {
+		if count > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// fact is the fact of the set entry for the run's log.
+func (s setStats) fact(entry naming.BackupEntry) logging.Fact {
+	result := logging.ResultOK
+	if s.warnings() > 0 {
+		result = logging.ResultWarnings
+	}
+	return logging.Fact{Kind: logging.FactSet, Result: result, Set: entry.String(), Nonce: s.Nonce, Skipped: s.Skipped, Stale: s.Stale, LeftOut: s.LeftOut, Other: s.Other, BadNames: s.BadNames, Bytes: s.Bytes}
 }
 
 // partsSize returns the total size of the part files; a part that cannot be

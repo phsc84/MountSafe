@@ -42,8 +42,8 @@ type Problem struct {
 	// ChainID is the chain concerned (BASE_MISSING).
 	ChainID naming.BackupID
 	// Set is the backup set concerned (VERIFY_FAILED, INCOMPLETE_NEWEST,
-	// SET_INCOMPLETE; BASE_MISSING: the full backup when it is there but
-	// can't be used).
+	// INCOMPLETE_OLDER, SET_INCOMPLETE; BASE_MISSING: the full backup when
+	// it is there but can't be used).
 	Set naming.BackupEntry
 	// Fault says why Set can't be used (SET_INCOMPLETE, BASE_MISSING), and
 	// Parts are its missing parts (FaultMissingParts).

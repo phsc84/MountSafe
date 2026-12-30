@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -339,7 +340,7 @@ func TestOperationRunLogsTheLinksItLeavesOut(t *testing.T) {
 		t.Fatalf("mklink /J: %v: %s", err, out)
 	}
 	output := env.run(t, "OPS006")
-	if !strings.Contains(output, "Not backed up (link): linked") || !strings.Contains(output, "1 link(s) or other entries aren't backed up") {
+	if !strings.Contains(output, "Not backed up (link): linked") || !strings.Contains(output, "1 link(s) aren't backed up") {
 		t.Fatalf("the log doesn't name the link: %q", output)
 	}
 	facts, err := logging.ReadFacts(env.logPath)
@@ -348,6 +349,43 @@ func TestOperationRunLogsTheLinksItLeavesOut(t *testing.T) {
 	}
 	if f := facts.Sets[naming.BackupEntry{DirectoryName: "source", ChainID: "OPS006", Date: "2026-05-31"}.String()]; f.LeftOut != 1 || f.Result != logging.ResultOK {
 		t.Fatalf("set fact %+v, want 1 left out and no warning", f)
+	}
+}
+
+// TestOperationRunWarnsOfASocketFile: a socket file holds no data and can't
+// be opened. With the default on_unreadable_file, the backup goes on with a
+// warning, and retention isn't held back (core spec 6.4.1, SF-99).
+func TestOperationRunWarnsOfASocketFile(t *testing.T) {
+	env := newOperationEnv(t, "operation payload")
+	// The path of a socket may have 108 characters at most: made in a short
+	// folder, moved into the source.
+	dir, err := os.MkdirTemp("", "rs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: filepath.Join(dir, "agent.sock"), Net: "unix"})
+	if err != nil {
+		t.Skipf("no socket files here: %v", err)
+	}
+	l.SetUnlinkOnClose(false)
+	l.Close()
+	if err := os.Rename(filepath.Join(dir, "agent.sock"), filepath.Join(env.srcDir, "agent.sock")); err != nil {
+		t.Fatal(err)
+	}
+	output := env.run(t, "OPS008")
+	if !strings.Contains(output, "Not backed up (not a file or folder): agent.sock") || !strings.Contains(output, "1 socket(s), pipe(s) or device(s) aren't backed up") || !strings.Contains(output, "Backup completed\n") {
+		t.Fatalf("the log: %q", output)
+	}
+	facts, err := logging.ReadFacts(env.logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := facts.Sets[naming.BackupEntry{DirectoryName: "source", ChainID: "OPS008", Date: "2026-05-31"}.String()]; f.Other != 1 || f.LeftOut != 0 || f.Unread() != 0 || f.Result != logging.ResultWarnings {
+		t.Fatalf("set fact %+v, want 1 other entry and a warning", f)
+	}
+	if r := env.ui.Results; len(r) != 1 || r[0].Warnings != 1 {
+		t.Fatalf("results %+v, want one warning", r)
 	}
 }
 

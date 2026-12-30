@@ -262,6 +262,12 @@ func setLines(facts logging.RunFacts, set string) (lines []string, explained int
 		// Not a warning: RestoreSafe never follows a link (core spec 6.4.1).
 		lines = append(lines, fmt.Sprintf(pick(f.LeftOut, resultLeftOutOne, resultLeftOut), Count(f.LeftOut), folder))
 	}
+	if f.Other > 0 {
+		// A warning: nothing is lost, but the user didn't choose it (core
+		// spec 6.4.1).
+		lines = append(lines, fmt.Sprintf(pick(f.Other, resultOtherOne, resultOther), Count(f.Other), folder))
+		explained++
+	}
 	if f.BadNames > 0 {
 		// A warning: the user can rename them (core spec 5.2.1).
 		lines = append(lines, fmt.Sprintf(pick(f.BadNames, resultBadNameOne, resultBadNames), Count(f.BadNames), folder))

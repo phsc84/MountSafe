@@ -91,7 +91,7 @@ func backupProblems(problems []health.Problem) []health.Problem {
 	var out []health.Problem
 	for _, p := range problems {
 		switch p.Code {
-		case interact.CodeBaseMissing, interact.CodeSetIncomplete, interact.CodeIncompleteNewest, interact.CodeSetFutureDate:
+		case interact.CodeBaseMissing, interact.CodeSetIncomplete, interact.CodeIncompleteNewest, interact.CodeIncompleteOlder, interact.CodeSetFutureDate:
 			continue
 		}
 		out = append(out, p)
@@ -164,6 +164,8 @@ func problemHero(p health.Problem, s *health.Snapshot, cfg *config.Config, now t
 		return skippedHero(p, backUp)
 	case interact.CodeIncompleteNewest:
 		return Hero{Title: fmt.Sprintf(heroIncomplete, p.Folder), Line: heroIncompleteLine, Primary: showBackups}
+	case interact.CodeIncompleteOlder:
+		return Hero{Title: fmt.Sprintf(heroIncompleteOlder, p.Folder), Line: heroIncompleteOldLine, Primary: showBackups}
 	case interact.CodeSetFutureDate:
 		return futureSetHero(p, now, showBackups)
 	case interact.CodeSpaceLow:

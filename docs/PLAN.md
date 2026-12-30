@@ -13,7 +13,7 @@
 | MT-12 | **`sync v2.4.0`** once RestoreSafe 2.4.0 is released; until then the copy is of a commit before it | Developer | Waits |
 | MT-17 | **A lost click in the window test:** on the PC, 2 of about 190 simulated clicks on **Open** had no effect, though the button was enabled. The cause is unknown; perhaps somebody used the PC meanwhile. The review of 2026-12-29 found no way for the program to drop a click: **Open** is enabled only when nothing stands against opening. The test doesn't repeat the click, so that it shows if it happens again | Developer | Watch |
 
-Next free ID: MT-24.
+Next free ID: MT-25.
 
 # Decisions of the owner
 
@@ -48,4 +48,5 @@ Next free ID: MT-24.
 | MT-21 | Round 1: **Cancel** in the moment the drive was made had no effect; the backup opened all the same |
 | MT-22 | Round 1: when many files fail at once, as after a lost connection, the window lists them together instead of one by one |
 | MT-23 | Round 1, clean-up: the contents of a folder that isn't on the drive are recognized by the folder, not by their order; one function for the name of a file instead of two; an unused constant and a parameter that was always the same are gone |
+| MT-24 | safekit 1.0.0, and the copy of RestoreSafe from its `dev` of 2026-12-30 (SF-98 to SF-103), so that the copied dialogs heed what safekit reports now. MT-12 stays open: it brings the release itself |
 | MT-18 | Decided against in round 1: **Show in Explorer** through a separate `explorer.exe`. It opens another window each time, while Windows itself shows the one that is there. The hang it would rule out needs a crash in that very moment |

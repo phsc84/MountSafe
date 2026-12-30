@@ -60,8 +60,8 @@ type BuildStats struct {
 	Vanished  int // deleted while the backup was running
 	Unchanged int // differential: unchanged since the full backup
 	Stored    int // files whose content is in this set's TAR
-	Links     int // symbolic links, junctions, mount points: not recorded
-	Other     int // devices, pipes, other non-files: not recorded
+	Links     int // links, junctions, mount points, app aliases: not recorded
+	Other     int // sockets, pipes, devices: not recorded
 	BadNames  int // names Windows can't restore (core spec 5.2.1): not recorded
 }
 

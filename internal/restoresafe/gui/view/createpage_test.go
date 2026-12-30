@@ -192,7 +192,7 @@ func TestEveryProblemHasWords(t *testing.T) {
 		interact.CodeConfigInvalid, interact.CodeBackupDirUnreachable, interact.CodeBackupDirNotWritable,
 		interact.CodeSourceMissing, interact.CodeSourceInvalid, interact.CodeBaseMissing, interact.CodeSetIncomplete,
 		interact.CodeVerifyFailed, interact.CodeOverdue, interact.CodeFolderNotBackedUp, interact.CodeSkippedFiles,
-		interact.CodeIncompleteNewest, interact.CodeSetFutureDate, interact.CodeSpaceLow, interact.CodeArgon2NotAdvised, interact.CodeArgon2OutOfRange, interact.CodeConfigAdjusted, interact.CodeYubiKeysConnected,
+		interact.CodeIncompleteNewest, interact.CodeIncompleteOlder, interact.CodeSetFutureDate, interact.CodeSpaceLow, interact.CodeArgon2NotAdvised, interact.CodeArgon2OutOfRange, interact.CodeConfigAdjusted, interact.CodeYubiKeysConnected,
 	} {
 		cfg := *sc.Config
 		cfg.Adjusted = []config.Adjustment{{Key: "retention_keep", Value: 1, Used: 2}}

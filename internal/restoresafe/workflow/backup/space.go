@@ -115,10 +115,10 @@ type spaceEstimate struct {
 // folderSize is the measured size of one source directory, with what its
 // backup leaves out and what it downloads (archive.SourceMeasure).
 type folderSize struct {
-	full, likely              int64
-	files                     int
-	leftOut, badNames, online int
-	onlineBytes               int64
+	full, likely                     int64
+	files                            int
+	leftOut, other, badNames, online int
+	onlineBytes                      int64
 	// kept is archive.SourceMeasure.Kept.
 	kept map[string]int64
 }
@@ -181,7 +181,7 @@ func (s sourceSizes) estimate(plans map[string]*plan.Folder) spaceEstimate {
 	est := spaceEstimate{folders: make(map[string]folderSize), warnings: s.warnings}
 	for _, name := range s.names {
 		m := s.measures[name]
-		size := folderSize{full: m.Total, likely: m.Total, files: m.Files, leftOut: m.LeftOut, badNames: m.BadNames, online: m.Online, onlineBytes: m.OnlineBytes, kept: m.Kept}
+		size := folderSize{full: m.Total, likely: m.Total, files: m.Files, leftOut: m.LeftOut, other: m.Other, badNames: m.BadNames, online: m.Online, onlineBytes: m.OnlineBytes, kept: m.Kept}
 		if plans[name].IsDiff() && s.diffs[name] {
 			size.likely = m.Changed
 			est.anyDiff = true

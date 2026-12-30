@@ -21,6 +21,9 @@ func deletionEnded(c *ResultCard, r *flow.Run) bool {
 	switch {
 	case err == nil && r.Result == nil:
 		return false
+	case err == nil && plan.LogOnly:
+		c.Tone, c.Glyph, c.Title = ToneSuccess, GlyphCheck, fmt.Sprintf(resultDeletedLog, r.What)
+		return true
 	case err == nil:
 		c.Tone, c.Glyph = ToneSuccess, GlyphCheck
 		c.Title = fmt.Sprintf(resultDeleted, r.What)
@@ -34,10 +37,15 @@ func deletionEnded(c *ResultCard, r *flow.Run) bool {
 		c.Lines = []string{deleteChangedLine}
 	case errors.Is(err, context.Canceled):
 		c.Tone, c.Glyph, c.Title = ToneNeutral, GlyphNone, fmt.Sprintf(resultCancelled, nounDeletion)
-		c.Lines = []string{deletionStopped(r, plan)}
+		if !plan.LogOnly {
+			c.Lines = []string{deletionStopped(r, plan)}
+		}
 	default:
 		c.Tone, c.Glyph, c.Title = ToneError, GlyphError, fmt.Sprintf(resultFailed, nounDeletion)
-		c.Lines = []string{firstSentences(problem.Split(err)), deletionStopped(r, plan)}
+		c.Lines = []string{firstSentences(problem.Split(err))}
+		if !plan.LogOnly {
+			c.Lines = append(c.Lines, deletionStopped(r, plan))
+		}
 	}
 	c.Detail = err.Error()
 	c.Details = &Button{Text: linkShowDetails, Action: ActionShowDetails, Enabled: true}

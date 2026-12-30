@@ -302,4 +302,6 @@ type DeletePlan struct {
 	Sets  int
 	Bytes int64
 	Alone bool
+	// LogOnly is set when only the log of a run without sets is deleted.
+	LogOnly bool
 }

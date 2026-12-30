@@ -1,7 +1,6 @@
 package plan
 
 import (
-	"os"
 	"slices"
 	"sort"
 	"time"
@@ -29,9 +28,9 @@ func (e *UnreadableSetError) Error() string {
 // differentials) of each source directory and removes older chains as a
 // whole, so a full backup is never removed while a kept differential depends
 // on it. Within each kept chain, only the newest keepDiffs differentials are
-// kept (0 keeps all; the newest differential is always kept). Incomplete
-// sets older than the newest complete set of their directory are removed
-// too, except a full backup that complete differentials need. A chain that
+// kept (0 keeps all; the newest differential is always kept). An incomplete
+// set goes only with its chain: it may be a backup whose files the user is
+// moving back, and those are then the only copy (SF-98). A chain that
 // holds a set dated in the future (relative to now, core spec 6.1.1) is kept
 // whole and doesn't take part in the ranking. Only the
 // directories of sources without an error take part. With keep and keepDiffs
@@ -121,9 +120,6 @@ type folderSets struct {
 	// outside the ranking.
 	future     map[naming.BackupID]bool
 	incomplete []catalog.SetInfo
-	// newestComplete is when the newest complete set was created; sets dated
-	// in the future don't count.
-	newestComplete time.Time
 }
 
 func setsOf(directory string, infos []catalog.SetInfo, now time.Time, written []naming.BackupEntry) folderSets {
@@ -138,8 +134,6 @@ func setsOf(directory string, infos []catalog.SetInfo, now time.Time, written []
 		}
 		if info.InFuture(now) {
 			s.future[info.Entry.ChainID] = true
-		} else if c := info.Created(); c.After(s.newestComplete) {
-			s.newestComplete = c
 		}
 		ch := s.chains[info.Entry.ChainID]
 		if ch == nil {
@@ -183,10 +177,8 @@ func (s folderSets) ranked() []*chain {
 func retentionCandidates(s folderSets, retentionKeep, keepDifferentials int) []catalog.SetInfo {
 	var out []catalog.SetInfo
 	kept := s.ranked()
-	removedChains := make(map[naming.BackupID]bool)
 	if retentionKeep > 0 && len(kept) > retentionKeep {
 		for _, ch := range kept[retentionKeep:] {
-			removedChains[ch.id] = true
 			sets := slices.Clone(ch.sets)
 			for _, info := range s.incomplete {
 				if info.Entry.ChainID == ch.id {
@@ -200,16 +192,6 @@ func retentionCandidates(s folderSets, retentionKeep, keepDifferentials int) []c
 	if keepDifferentials > 0 {
 		for _, ch := range kept {
 			out = append(out, surplusDifferentials(ch, keepDifferentials)...)
-		}
-	}
-	for _, info := range s.incomplete {
-		// The files left of a full backup are all its differentials have:
-		// they work again once the missing file is back.
-		if ch := s.chains[info.Entry.ChainID]; !info.Entry.IsDiff() && ch != nil {
-			continue
-		}
-		if !removedChains[info.Entry.ChainID] && !s.newestComplete.IsZero() && writtenBefore(info.Parts, s.newestComplete) {
-			out = append(out, info)
 		}
 	}
 	return out
@@ -247,15 +229,4 @@ func surplusDifferentials(ch *chain, keep int) []catalog.SetInfo {
 		return diffs[i].Created().After(diffs[j].Created())
 	})
 	return diffs[keep:]
-}
-
-// writtenBefore reports whether every part was last written before limit. A
-// part whose time can't be read may be a new one, so the answer is no.
-func writtenBefore(parts []string, limit time.Time) bool {
-	for _, p := range parts {
-		if fi, err := os.Stat(p); err != nil || !fi.ModTime().Before(limit) {
-			return false
-		}
-	}
-	return true
 }

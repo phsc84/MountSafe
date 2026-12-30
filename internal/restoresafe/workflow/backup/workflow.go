@@ -112,7 +112,7 @@ func Run(ctx context.Context, u interact.UI, cfg *config.Config, exeDir string) 
 	}
 	defer cryptox.ZeroBytes(master)
 
-	op := &operation{cfg: cfg, log: log, logPath: logPath, backupDir: backupDir, date: date, runID: runID, keySet: keySet, master: master, sizes: sizes}
+	op := &operation{cfg: cfg, log: log, logPath: logPath, backupDir: backupDir, date: date, runID: runID, keySet: keySet, master: master, sizes: sizes, before: setsByEntry(infos)}
 	return op.run(ctx, u, sources, plans)
 }
 
@@ -175,6 +175,9 @@ type operation struct {
 	// sizes are the measured sizes of the folders by backup name, for the
 	// progress. The total of a source without one is unknown.
 	sizes map[string]folderSize
+	// before are the sets in the backup directory when the run started, which
+	// the plan was made of; nil in tests that don't look at it.
+	before map[naming.BackupEntry]catalog.SetInfo
 }
 
 // stepProgress is the progress of the whole backup step: the bytes each
@@ -299,19 +302,11 @@ func (o *operation) run(ctx context.Context, u interact.UI, sources []plan.Sourc
 			return backupFailed(ctx, o.log, start, problem.Errorf("%s wasn't backed up: %w.", directoryName, err))
 		}
 		step.set(index-1, stats.Read)
-		setResult := logging.ResultOK
+		warningCount += stats.warnings()
 		if stats.Skipped+stats.Stale > 0 {
-			warningCount++
 			retentionHold[directoryName] = true
-			setResult = logging.ResultWarnings
 		}
-		// Left out by name, not unreadable: the next backup leaves them out
-		// again, so retention isn't held for them.
-		if stats.BadNames > 0 {
-			warningCount++
-			setResult = logging.ResultWarnings
-		}
-		o.log.Fact(logging.Fact{Kind: logging.FactSet, Result: setResult, Set: entry.String(), Nonce: stats.Nonce, Skipped: stats.Skipped, Stale: stats.Stale, LeftOut: stats.LeftOut, BadNames: stats.BadNames, Bytes: stats.Bytes})
+		o.log.Fact(stats.fact(entry))
 		written = append(written, entry)
 	}
 
@@ -347,7 +342,7 @@ func (o *operation) run(ctx context.Context, u interact.UI, sources []plan.Sourc
 		o.log.Warn("No old backups were deleted, because the verification of the new backup failed.")
 	} else {
 		job.ReportPhase(u, interact.PhaseCleaningUp)
-		if err := applyRetentionPolicy(o.backupDir, o.cfg.RetentionKeep, o.cfg.Differential.RetentionKeepDifferentials, sources, retentionHold, o.log, written...); err != nil {
+		if err := applyRetentionPolicy(o.backupDir, o.before, o.cfg.RetentionKeep, o.cfg.Differential.RetentionKeepDifferentials, sources, retentionHold, o.log, written...); err != nil {
 			o.log.Warn("  Old backups weren't cleaned up: %v", err)
 			warningCount++
 		}

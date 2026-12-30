@@ -31,7 +31,7 @@ func TestRetentionFailsWhenTheDriveIsGone(t *testing.T) {
 	t.Cleanup(func() { testHookBeforeRemoval = nil })
 
 	log, logPath := fileLogger(t)
-	err := applyRetentionPolicy(root, 1, 0, docsSources(), nil, log)
+	err := applyRetentionPolicy(root, nil, 1, 0, docsSources(), nil, log)
 	log.Close()
 	if err == nil || !strings.Contains(err.Error(), "can't be deleted") {
 		t.Errorf("the cleanup must fail, got %v", err)
@@ -46,15 +46,18 @@ func TestRetentionFailsWhenTheDriveIsGone(t *testing.T) {
 	}
 }
 
-// TestRetentionFinishesAfterACrash: RestoreSafe ended while it deleted an
-// old full backup, whose first part is still there. What is left never counts as a backup, and
-// the next cleanup deletes it, not the backups that are kept.
-func TestRetentionFinishesAfterACrash(t *testing.T) {
+// TestRetentionGoesOnAfterACrash: RestoreSafe ended while it deleted an old
+// full backup, whose first part is still there. What is left never counts as
+// a backup and doesn't stop later cleanups. It stays until the user deletes
+// it: a backup that is being moved back looks the same (SF-98).
+func TestRetentionGoesOnAfterACrash(t *testing.T) {
 	env := newRetentionEnv(t)
 	src := filepath.Join(t.TempDir(), "Docs")
 	createFile(t, filepath.Join(src, "big.bin"), testutil.RandomText(3<<20))
 	older := naming.BackupEntry{DirectoryName: "Docs", ChainID: "AAA001", Date: "2026-03-13"}
 	testutil.WriteFullSet(t, src, env.dir, older, env.ks, env.master)
+	surplus := env.writeFull(t, "Docs", "AAB002", "2026-03-13")
+	surplusParts := env.parts(t, surplus)
 	newer := env.writeFull(t, "Docs", "BBB002", "2026-03-14")
 	parts := env.parts(t, older)
 	if len(parts) < 2 {
@@ -65,21 +68,21 @@ func TestRetentionFinishesAfterACrash(t *testing.T) {
 	}
 
 	infos, err := catalog.Inventory(env.dir)
-	if err != nil || len(infos) != 2 {
+	if err != nil || len(infos) != 3 {
 		t.Fatalf("%d sets, %v", len(infos), err)
 	}
 	for _, info := range infos {
-		if info.Complete() != (info.Entry == newer) {
+		if info.Complete() != (info.Entry != older) {
 			t.Errorf("%s: complete %v, %v", info.Entry, info.Complete(), info.Err)
 		}
 	}
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range parts {
+	for _, p := range surplusParts {
 		assertNotExists(t, p)
 	}
-	for _, p := range env.parts(t, newer) {
+	for _, p := range append(env.parts(t, newer), parts[:len(parts)-1]...) {
 		assertExists(t, p)
 	}
 }

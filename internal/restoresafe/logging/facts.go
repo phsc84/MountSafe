@@ -30,9 +30,11 @@ type Fact struct {
 	// Stale counts the files a differential could not read and holds in
 	// their older version from the full backup.
 	Stale int `json:"stale,omitempty"`
-	// LeftOut counts the links and other entries a backup set doesn't
-	// record (core spec 6.4.1).
+	// LeftOut counts the links a backup set doesn't record, Other the
+	// sockets, pipes and devices (core spec 6.4.1); logs of 2.3 and earlier
+	// count both as LeftOut.
 	LeftOut int `json:"left_out,omitempty"`
+	Other   int `json:"other,omitempty"`
 	// BadNames counts the files and folders whose names Windows can't
 	// restore (core spec 5.2.1): left out of a backup set, or not created
 	// by a restore of a set made before 2.2.

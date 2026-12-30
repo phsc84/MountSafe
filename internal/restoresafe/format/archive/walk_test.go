@@ -37,6 +37,12 @@ func TestKindOfClassifiesByAttributesAndTag(t *testing.T) {
 		{"deduplicated file", reparse, 0x80000013, true, kindFile},
 		{"WOF-compressed file", reparse, 0x80000017, false, kindFile},
 		{"device or pipe", 0, 0, false, kindOther},
+		{"app alias", reparse, 0x8000001B, false, kindLink},
+		{"socket file", reparse, 0x80000023, false, kindOther},
+		{"pipe of WSL", reparse, 0x80000024, false, kindOther},
+		{"character device of WSL", reparse, 0x80000025, false, kindOther},
+		{"block device of WSL", reparse, 0x80000026, false, kindOther},
+		{"symbolic link of WSL", reparse, 0xA000001D, false, kindLink},
 	} {
 		if got := kindOf(tc.attrs, tc.tag, tc.regular); got != tc.want {
 			t.Errorf("%s: kind %d, want %d", tc.name, got, tc.want)

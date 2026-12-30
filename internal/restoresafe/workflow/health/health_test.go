@@ -1,6 +1,7 @@
 package health
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,9 +9,12 @@ import (
 	"time"
 
 	"github.com/phsc84/mountsafe/internal/restoresafe/config"
+	"github.com/phsc84/mountsafe/internal/restoresafe/format/catalog"
+	"github.com/phsc84/mountsafe/internal/restoresafe/format/container"
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
 	"github.com/phsc84/mountsafe/internal/restoresafe/testutil"
 	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/interact"
+	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/plan"
 )
 
 func TestCheckConfigFileHealth(t *testing.T) {
@@ -113,6 +117,47 @@ func TestSnapshotNamesWhatElseIsInTheBackupDirectory(t *testing.T) {
 	}
 	if !find(s.Problems, interact.CodeSetIncomplete, broken.String()) {
 		t.Errorf("problems: %+v", s.Problems)
+	}
+}
+
+// Core spec 9 (SF-98): retention deletes no incomplete set, so the health
+// check names the old ones too, once each: a full backup that differentials
+// need is named by their problem.
+func TestIncompleteSetsNamesTheOldOnesToo(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	at := func(id naming.BackupID, diff int, mtime time.Time, complete bool) catalog.SetInfo {
+		info := catalog.SetInfo{Entry: naming.BackupEntry{DirectoryName: "Docs", ChainID: id, Date: "2026-03-10", DiffNumber: diff}}
+		part := naming.PartFileName(dir, info.Entry, 1)
+		if err := os.WriteFile(part, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(part, mtime, mtime); err != nil {
+			t.Fatal(err)
+		}
+		info.Parts = []string{part}
+		if complete {
+			info.Header = &container.Header{CreatedUTC: mtime.UTC().Format(time.RFC3339Nano)}
+		} else {
+			info.Err = &container.ErrIncomplete{Reason: "no trailer"}
+		}
+		return info
+	}
+	now := time.Now()
+	newest := at("NEWEST", 0, now.Add(-time.Hour), true)
+	infos := []catalog.SetInfo{
+		at("CRASHD", 0, now, false), newest,
+		at("MOVING", 0, now.Add(-48*time.Hour), false),
+		at("NEEDED", 1, now.Add(-47*time.Hour), true), at("NEEDED", 0, now.Add(-48*time.Hour), false),
+	}
+	folders := []FolderStatus{{Source: plan.Source{BackupName: "Docs"}, Newest: &newest}}
+	got := map[naming.BackupID]interact.Code{}
+	for _, p := range incompleteSets(folders, infos) {
+		got[p.Set.ChainID] = p.Code
+	}
+	want := map[naming.BackupID]interact.Code{"CRASHD": interact.CodeIncompleteNewest, "MOVING": interact.CodeIncompleteOlder}
+	if !maps.Equal(got, want) {
+		t.Fatalf("problems %v, want %v", got, want)
 	}
 }
 

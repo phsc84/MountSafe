@@ -53,6 +53,8 @@ type credentialDialog struct {
 	// copied is the clipboard's sequence number after Copy put the code
 	// on it, 0 while it didn't.
 	copied uint32
+	// codeLeft is set when the code couldn't be taken off the clipboard.
+	codeLeft bool
 	// copiedLine is the text and icon of v.Copied, hidden until Copy.
 	copiedLine []win32.HWND
 	// nonASCIILine is the text and icon of v.NonASCII, shown while a field
@@ -121,7 +123,24 @@ func (a *app) showCredentialDialog(v view.CredentialDialog) (res credentialAnswe
 	win.destroy()
 	win32.DeleteObject(d.codeFont)
 	a.credential = nil
+	if d.codeLeft {
+		a.tellCodeLeft(owner)
+	}
 	return credentialAnswer{values: d.values, ok: d.ok, link: d.linked}, d.invalid
+}
+
+// tellCodeLeft tells the user that the recovery code is still on the
+// clipboard (GUI spec 13.3). The text doesn't show the code: a task dialog
+// copies its text on Ctrl+C.
+func (a *app) tellCodeLeft(owner win32.HWND) {
+	n := view.CodeLeftNotice()
+	a.taskDialog(owner, win32.TaskDialog{
+		Instruction: n.Instruction,
+		Content:     n.Content,
+		Icon:        win32.TD_WARNING_ICON,
+		Buttons:     []win32.TaskButton{{ID: win32.IDOK, Text: n.Yes}},
+		Default:     win32.IDOK,
+	})
 }
 
 // checked is whether OK may close the dialog: the checkbox, if any, is
@@ -368,8 +387,9 @@ func codeFont(dpi uint32) (windows.Handle, error) {
 // field holds a secret, a password or a typed recovery code, masked or not:
 // each is read without a Go string and its control cleared (GUI spec 13.1),
 // on Cancel too. A displayed code is overwritten, and its copy taken off
-// the clipboard if nothing was copied since (13.3). OK with a field that
-// isn't valid UTF-16 ends the dialog as invalid, without values.
+// the clipboard if nothing was copied since (13.3); codeLeft says that this
+// failed. OK with a field that isn't valid UTF-16 ends the dialog as invalid,
+// without values.
 func (d *credentialDialog) close(ok bool) {
 	if !d.open {
 		return
@@ -378,7 +398,7 @@ func (d *credentialDialog) close(ok bool) {
 		win32.OverwriteText(d.code)
 	}
 	if d.copied != 0 {
-		win32.ClearSecretCopy(d.win.hwnd, d.copied)
+		d.codeLeft = win32.ClearSecretCopy(d.win.hwnd, d.copied) != nil
 	}
 	for _, e := range d.edits {
 		secret, err := win32.ReadSecret(e)

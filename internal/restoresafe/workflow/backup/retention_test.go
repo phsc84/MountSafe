@@ -73,7 +73,7 @@ func TestApplyRetentionPolicySkipsWhenDisabled(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	var log *logging.Logger
-	if err := applyRetentionPolicy(dir, 0, 0, []plan.Source{{Resolved: dir}}, nil, log); err != nil {
+	if err := applyRetentionPolicy(dir, nil, 0, 0, []plan.Source{{Resolved: dir}}, nil, log); err != nil {
 		t.Fatalf("expected no error when retention is disabled, got: %v", err)
 	}
 }
@@ -82,7 +82,7 @@ func TestApplyRetentionPolicySkipsWhenAllSourcesHaveErrors(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	sources := []plan.Source{{Resolved: dir, Err: errors.New("inaccessible")}}
-	if err := applyRetentionPolicy(dir, 1, 0, sources, nil, nil); err != nil {
+	if err := applyRetentionPolicy(dir, nil, 1, 0, sources, nil, nil); err != nil {
 		t.Fatalf("expected nil when directorySet is empty, got: %v", err)
 	}
 }
@@ -90,7 +90,7 @@ func TestApplyRetentionPolicySkipsWhenAllSourcesHaveErrors(t *testing.T) {
 func TestApplyRetentionPolicyKeepsAllWhenBelowRetentionLimit(t *testing.T) {
 	env := newRetentionEnv(t)
 	entry := env.writeFull(t, "Docs", "ONE001", "2026-03-14")
-	if err := applyRetentionPolicy(env.dir, 2, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 2, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range env.parts(t, entry) {
@@ -105,7 +105,7 @@ func TestApplyRetentionPolicyDeletesOlderChains(t *testing.T) {
 	newer := env.writeFull(t, "Docs", "BBB002", "2026-03-14")
 	other := env.writeFull(t, "Pics", "AAA001", "2026-03-13")
 
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range olderParts {
@@ -139,7 +139,9 @@ func (e *retentionEnv) truncateSet(t *testing.T, entry naming.BackupEntry, mtime
 	return last
 }
 
-func TestApplyRetentionPolicyHandlesIncompleteSets(t *testing.T) {
+// Core spec 9 (SF-98): an incomplete set may be a backup that the user is
+// moving back, so the cleanup deletes none by itself, however old.
+func TestApplyRetentionPolicyKeepsIncompleteSets(t *testing.T) {
 	env := newRetentionEnv(t)
 	oldEntry := env.writeFull(t, "Docs", "OLD001", "2026-03-10")
 	recentEntry := env.writeFull(t, "Docs", "NEW003", "2026-03-15")
@@ -148,11 +150,68 @@ func TestApplyRetentionPolicyHandlesIncompleteSets(t *testing.T) {
 	old := env.truncateSet(t, oldEntry, time.Now().Add(-24*time.Hour))
 	recent := env.truncateSet(t, recentEntry, time.Now().Add(time.Hour))
 
-	if err := applyRetentionPolicy(env.dir, 5, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 5, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	assertNotExists(t, old)
+	assertExists(t, old)
 	assertExists(t, recent)
+}
+
+// Core spec 9 (SF-98): what the user puts into the backup directory while a
+// backup runs wasn't in the plan they confirmed, so this run deletes nothing
+// of its chain; the next one does.
+func TestBackupKeepsWhatArrivesWhileItRuns(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// away are the sets that arrive during the run.
+		away func(full naming.BackupEntry, diffs []naming.BackupEntry) []naming.BackupEntry
+	}{
+		{"a whole backup", func(full naming.BackupEntry, diffs []naming.BackupEntry) []naming.BackupEntry {
+			return append([]naming.BackupEntry{full}, diffs...)
+		}},
+		{"the last differential", func(_ naming.BackupEntry, diffs []naming.BackupEntry) []naming.BackupEntry { return diffs[1:] }},
+		{"the full backup", func(full naming.BackupEntry, _ []naming.BackupEntry) []naming.BackupEntry {
+			return []naming.BackupEntry{full}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newPreviewEnv(t, 1, 0)
+			full := env.writeLargeFull(t, "OLD001", "2026-03-10")
+			diffs := env.writeDiffs(t, full, 2)
+			env.writeFull(t, "Docs", "NEW002", "2026-03-15")
+			elsewhere := t.TempDir()
+			var arriving []string
+			for _, e := range tc.away(full, diffs) {
+				arriving = append(arriving, env.parts(t, e)...)
+			}
+			for _, p := range arriving {
+				if err := os.Rename(p, filepath.Join(elsewhere, filepath.Base(p))); err != nil {
+					t.Fatal(err)
+				}
+			}
+			prev := testHookBeforeVerify
+			t.Cleanup(func() { testHookBeforeVerify = prev })
+			testHookBeforeVerify = func(string, []naming.BackupEntry) {
+				testHookBeforeVerify = prev
+				for _, p := range arriving {
+					if err := os.Rename(filepath.Join(elsewhere, filepath.Base(p)), p); err != nil {
+						t.Error(err)
+					}
+				}
+			}
+
+			env.previewAndRun(t, "f")
+			for _, e := range append([]naming.BackupEntry{full}, diffs...) {
+				if len(env.parts(t, e)) == 0 {
+					t.Errorf("%s was deleted by the run it arrived in", e)
+				}
+			}
+			env.previewAndRun(t, "f")
+			if parts := env.parts(t, full); len(parts) != 0 {
+				t.Errorf("the next run lists the chain in its plan and deletes it; left: %v", parts)
+			}
+		})
+	}
 }
 
 func TestApplyRetentionPolicySkipsWhenASetIsUnreadable(t *testing.T) {
@@ -162,7 +221,7 @@ func TestApplyRetentionPolicySkipsWhenASetIsUnreadable(t *testing.T) {
 	foreign := naming.PartFileName(env.dir, naming.BackupEntry{DirectoryName: "Docs", ChainID: "ZZZ999", Date: "2026-03-15"}, 1)
 	createFile(t, foreign, "not a RestoreSafe backup")
 
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range env.parts(t, older) {
@@ -181,7 +240,7 @@ func TestApplyRetentionPolicyNeverTouchesLegacyFiles(t *testing.T) {
 		createFile(t, p, "1.x")
 	}
 
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []string{legacyPart, legacyChallenge, legacyLog} {
@@ -200,7 +259,7 @@ func TestApplyRetentionPolicyDeletesChainWithItsDifferentials(t *testing.T) {
 	newer := env.writeFull(t, "Docs", "BBB002", "2026-03-14")
 	newerDiffs := env.writeDiffs(t, newer, 1)
 
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range olderParts {
@@ -224,7 +283,7 @@ func TestApplyRetentionPolicyKeepsNewestDifferentials(t *testing.T) {
 	diffs := env.writeDiffs(t, full, 3)
 
 	log, out := testutil.NewLog(t, "info")
-	if err := applyRetentionPolicy(env.dir, 0, 1, docsSources(), nil, log); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 0, 1, docsSources(), nil, log); err != nil {
 		t.Fatal(err)
 	}
 	infos, _ := catalog.Inventory(env.dir)
@@ -254,7 +313,7 @@ func TestApplyRetentionPolicyAppliesDifferentialLimitToEveryKeptChain(t *testing
 	newer := env.writeFull(t, "Docs", "BBB002", "2026-03-14")
 	newerDiffs := env.writeDiffs(t, newer, 2)
 
-	if err := applyRetentionPolicy(env.dir, 2, 1, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 2, 1, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, gone := range []naming.BackupEntry{olderDiffs[0], newerDiffs[0]} {
@@ -274,7 +333,7 @@ func TestApplyRetentionPolicyHoldsDirectoriesWithSkippedFiles(t *testing.T) {
 	env.writeFull(t, "Docs", "BBB002", "2026-03-14")
 
 	log, out := testutil.NewLog(t, "info")
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), map[string]bool{"Docs": true}, log); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), map[string]bool{"Docs": true}, log); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range env.parts(t, older) {
@@ -349,7 +408,7 @@ func TestApplyRetentionPolicyCountsOnlyChainsWithACompleteFull(t *testing.T) {
 	newer := env.writeFull(t, "Docs", "BBB002", "2026-03-14")
 	env.truncateSet(t, newer, time.Now().Add(time.Hour))
 
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range []naming.BackupEntry{older, newer} {
@@ -371,7 +430,7 @@ func TestApplyRetentionPolicyDeletesDifferentialsFirstAndStopsAChain(t *testing.
 
 	// The highest differential can't be deleted: nothing of the chain is.
 	release := holdAgainstDelete(t, env.parts(t, diffs[1])[0])
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), nil, nil); err == nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err == nil {
 		t.Fatal("a locked differential must fail the cleanup")
 	}
 	release()
@@ -385,7 +444,7 @@ func TestApplyRetentionPolicyDeletesDifferentialsFirstAndStopsAChain(t *testing.
 	// full stays.
 	fullParts := env.parts(t, older)
 	release = holdAgainstDelete(t, fullParts[0])
-	if err := applyRetentionPolicy(env.dir, 1, 0, docsSources(), nil, nil); err == nil {
+	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err == nil {
 		t.Fatal("a locked full backup must fail the cleanup")
 	}
 	release()
@@ -430,7 +489,7 @@ func TestApplyRetentionPolicyKeepsTheNewestCompleteDifferential(t *testing.T) {
 	diffs := env.writeDiffs(t, full, 3)
 	env.truncateSet(t, diffs[2], time.Now().Add(time.Hour))
 
-	if err := applyRetentionPolicy(env.dir, 0, 1, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 0, 1, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	infos, _ := catalog.Inventory(env.dir)
@@ -453,7 +512,7 @@ func TestApplyRetentionPolicyKeepsAnIncompleteFullThatDifferentialsNeed(t *testi
 	env.writeFull(t, "Docs", "NEW003", "2026-03-15")
 	last := env.truncateSet(t, base, time.Now().Add(-24*time.Hour))
 
-	if err := applyRetentionPolicy(env.dir, 3, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, nil, 3, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	assertExists(t, last)

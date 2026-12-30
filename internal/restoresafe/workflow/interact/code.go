@@ -32,6 +32,7 @@ const (
 	CodeVerifyFailed         Code = "VERIFY_FAILED"
 	CodeSkippedFiles         Code = "SKIPPED_FILES"
 	CodeIncompleteNewest     Code = "INCOMPLETE_NEWEST"
+	CodeIncompleteOlder      Code = "INCOMPLETE_OLDER"
 	CodeBaseMissing          Code = "BASE_MISSING"
 	CodeSetIncomplete        Code = "SET_INCOMPLETE"
 	CodeSetFutureDate        Code = "SET_FUTURE_DATE" // dated more than a day after the clock
