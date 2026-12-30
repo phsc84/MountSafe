@@ -3,7 +3,7 @@ module github.com/phsc84/mountsafe
 go 1.27.5
 
 require (
-	github.com/phsc84/safekit v0.7.1
+	github.com/phsc84/safekit v1.0.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0
