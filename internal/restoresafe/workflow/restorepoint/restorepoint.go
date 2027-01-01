@@ -24,6 +24,17 @@ type Output struct {
 	// Check, when set, sees the target file list before anything is
 	// written; an error stops the restore there.
 	Check func(*manifest.Manifest) error
+	// OnBaseError, when set, gets the error that ends the reading when it is
+	// in the full backup of a differential, not in the differential itself.
+	OnBaseError func(error)
+}
+
+// baseFailed reports err, met in the full backup, and returns it.
+func (o Output) baseFailed(err error) error {
+	if o.OnBaseError != nil {
+		o.OnBaseError(err)
+	}
+	return err
 }
 
 // reading is one pass over the data sections of a restore point.
@@ -81,7 +92,7 @@ func read(ctx context.Context, set, base *container.Set, master []byte, destDir 
 		var baseSum string
 		baseManifest, baseSum, err = base.ReadManifest(baseKeys)
 		if err != nil {
-			return nil, nil, problem.Errorf("The full backup of %s can't be used: %w.", base.Header.Date, err)
+			return nil, nil, rd.out.baseFailed(problem.Errorf("The full backup of %s can't be used: %w.", base.Header.Date, err))
 		}
 		if err := checkBaseLink(set.Header, base.Header, baseSum); err != nil {
 			return nil, nil, err
@@ -108,7 +119,7 @@ func read(ctx context.Context, set, base *container.Set, master []byte, destDir 
 			return r.ExtractSection(tarStream, archive.DecideFromBase(m, baseManifest))
 		})
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, rd.out.baseFailed(err)
 		}
 		log.Info("  Reading new and changed files from differential %03d (%s)", set.Header.DiffNumber, set.Header.Date)
 	}

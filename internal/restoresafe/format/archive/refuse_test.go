@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/manifest"
+	"github.com/phsc84/mountsafe/internal/restoresafe/security/cryptox"
 	"github.com/phsc84/mountsafe/internal/restoresafe/testutil/filelock"
 
 	"golang.org/x/sys/windows"
@@ -77,8 +78,9 @@ func TestExtractSectionRefusesWhatRestoreSafeNeverWrites(t *testing.T) {
 	} {
 		m := alphaManifest(t)
 		err := restore(t, m, craftTar(t, tc.tar...), t.TempDir(), true)
-		if err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Fatalf("%s: expected an error with %q, got %v", tc.name, tc.want, err)
+		// It counts as damage, so that the next backup is a full one (SF-116).
+		if err == nil || !strings.Contains(err.Error(), tc.want) || !errors.Is(err, cryptox.ErrMalformed) {
+			t.Fatalf("%s: expected an error with %q that means damage, got %v", tc.name, tc.want, err)
 		}
 	}
 }
@@ -90,7 +92,7 @@ func TestExtractSectionRefusesATruncatedStream(t *testing.T) {
 	data := craftTar(t, tarEntry{name: "a.txt", data: "alpha", size: -1})
 	r := NewRestorer(m, t.TempDir(), true)
 	err := r.ExtractSection(bytes.NewReader(data[:100]), DecideOwn(m)) // inside the first header
-	if err == nil || !strings.Contains(err.Error(), "The backup data can't be read: it ends too early") {
+	if err == nil || !strings.Contains(err.Error(), "The backup data can't be read: it ends too early") || !errors.Is(err, cryptox.ErrMalformed) {
 		t.Fatalf("expected a TAR read error, got %v", err)
 	}
 }

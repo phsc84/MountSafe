@@ -67,6 +67,14 @@ func planFolder(cfg *config.Config, infos []catalog.SetInfo, directory string, k
 		return full("the latest full backup uses older keys")
 	}
 
+	if set := verifyFailedIn(infos, base); set != nil {
+		what := "full backup"
+		if set.Entry.IsDiff() {
+			what = "differential"
+		}
+		return full(fmt.Sprintf("the %s of %s is damaged", what, set.Entry.Date))
+	}
+
 	ageDays := int(now.Sub(base.Created()).Hours() / 24)
 	limit := cfg.Differential.IntervalDays()
 	if ageDays >= limit {
@@ -98,6 +106,21 @@ func baseFor(infos []catalog.SetInfo, directory string, now time.Time) *catalog.
 	for i := range infos {
 		info := &infos[i]
 		if info.Entry.DirectoryName == directory && !info.Entry.IsDiff() && info.Complete() && !info.InFuture(now) {
+			return info
+		}
+	}
+	return nil
+}
+
+// verifyFailedIn returns a complete set of the chain of base whose newest
+// verification failed, base itself if it is one; nil without one. What failed
+// for a differential may be its full backup, so nothing more is based on it.
+func verifyFailedIn(infos []catalog.SetInfo, base *catalog.SetInfo) *catalog.SetInfo {
+	if base.VerifyFailed {
+		return base
+	}
+	for i := range infos {
+		if info := &infos[i]; info.VerifyFailed && info.Complete() && info.Entry.ChainKey() == base.Entry.ChainKey() {
 			return info
 		}
 	}

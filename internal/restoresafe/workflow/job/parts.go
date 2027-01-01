@@ -12,8 +12,8 @@ import (
 // and returns the base names of the files it deleted; one that is gone
 // already is left out. The first part holds the header: as long as it is
 // there, what a crash leaves of the set counts as an incomplete backup, which
-// the next cleanup deletes. Without it, the set would count as unreadable and
-// stop every cleanup.
+// the user can delete by hand. Without it, the set would count as unreadable
+// and stop every cleanup.
 //
 // DeleteParts fails before it deletes anything when a part is in use or may
 // not be deleted, so the set stays whole: retention and a deletion by hand

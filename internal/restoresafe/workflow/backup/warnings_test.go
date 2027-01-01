@@ -157,7 +157,7 @@ func TestCleanupGoesOnWhenALogCannotBeDeleted(t *testing.T) {
 	}
 	release := holdAgainstDelete(t, orphan)
 	log, out := testutil.NewLog(t, "info")
-	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, log); err != nil {
+	if err := applyRetentionPolicy(env.dir, knownSets{}, 1, 0, docsSources(), nil, log); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out(), "Old logs can't be deleted") {
@@ -168,7 +168,7 @@ func TestCleanupGoesOnWhenALogCannotBeDeleted(t *testing.T) {
 	if err != nil || len(deleted) != 1 || deleted[0] != filepath.Base(orphan) {
 		t.Errorf("deleted %q, %v; a folder with a log's name stays", deleted, err)
 	}
-	if err := applyRetentionPolicy(filepath.Join(env.dir, "gone"), nil, 1, 0, docsSources(), nil, log); err == nil {
+	if err := applyRetentionPolicy(filepath.Join(env.dir, "gone"), knownSets{}, 1, 0, docsSources(), nil, log); err == nil {
 		t.Error("a missing backup directory must be an error")
 	}
 }

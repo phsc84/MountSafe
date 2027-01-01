@@ -49,7 +49,7 @@ func Run(ctx context.Context, u interact.UI, cfg *config.Config, exeDir string) 
 
 	sources := plan.ResolveSources(cfg.SourceDirectories, exeDir, backupDir)
 
-	infos, err := catalog.Inventory(backupDir)
+	infos, verifications, err := readSets(backupDir)
 	if err != nil {
 		return err
 	}
@@ -76,6 +76,9 @@ func Run(ctx context.Context, u interact.UI, cfg *config.Config, exeDir string) 
 	}
 
 	removeLeftoverTempParts(backupDir, log)
+	for _, name := range verifications.Unread {
+		log.Warn("The log %s can't be read. If it names a damaged backup, this backup doesn't know it. Close the program that has it open, or move the log out of the backup directory if the file is damaged; then start a full backup.", name)
+	}
 
 	keys, plans, sizes, start, err := choosePlan(u, cfg, backupDir, sources, infos, "")
 	if err != nil {
@@ -112,7 +115,7 @@ func Run(ctx context.Context, u interact.UI, cfg *config.Config, exeDir string) 
 	}
 	defer cryptox.ZeroBytes(master)
 
-	op := &operation{cfg: cfg, log: log, logPath: logPath, backupDir: backupDir, date: date, runID: runID, keySet: keySet, master: master, sizes: sizes, before: setsByEntry(infos)}
+	op := &operation{cfg: cfg, log: log, logPath: logPath, backupDir: backupDir, date: date, runID: runID, keySet: keySet, master: master, sizes: sizes, before: setsByEntry(infos), verifications: verifications, warnings: len(verifications.Unread)}
 	return op.run(ctx, u, sources, plans)
 }
 
@@ -178,6 +181,10 @@ type operation struct {
 	// before are the sets in the backup directory when the run started, which
 	// the plan was made of; nil in tests that don't look at it.
 	before map[naming.BackupEntry]catalog.SetInfo
+	// verifications are the results known of these sets.
+	verifications *job.Verifications
+	// warnings counts the warnings before the run: the logs it can't read.
+	warnings int
 }
 
 // stepProgress is the progress of the whole backup step: the bytes each
@@ -251,7 +258,7 @@ func (o *operation) run(ctx context.Context, u interact.UI, sources []plan.Sourc
 	}
 	start := time.Now()
 	o.log.Info("Backup started - ID: %s, date: %s, %d source %s", string(o.runID), o.date, n, dirWord)
-	warningCount := 0
+	warningCount := o.warnings
 	var written []naming.BackupEntry
 	// retentionHold lists directories whose new backup misses unreadable
 	// files; their older backups are kept because they may still have them.
@@ -281,6 +288,7 @@ func (o *operation) run(ctx context.Context, u interact.UI, sources []plan.Sourc
 			loaded, err := loadBase(o.backupDir, folder.Base, o.keySet, o.master)
 			if err != nil {
 				o.log.Warn("  The full backup %s can't be used as base (%v). A full backup is created instead.", folder.Base.Entry.String(), err)
+				o.verifications.RecordDamage(o.log, folder.Base.Entry, folder.Base.Header, err)
 				warningCount++
 			} else {
 				base = loaded
@@ -342,10 +350,7 @@ func (o *operation) run(ctx context.Context, u interact.UI, sources []plan.Sourc
 		o.log.Warn("No old backups were deleted, because the verification of the new backup failed.")
 	} else {
 		job.ReportPhase(u, interact.PhaseCleaningUp)
-		if err := applyRetentionPolicy(o.backupDir, o.before, o.cfg.RetentionKeep, o.cfg.Differential.RetentionKeepDifferentials, sources, retentionHold, o.log, written...); err != nil {
-			o.log.Warn("  Old backups weren't cleaned up: %v", err)
-			warningCount++
-		}
+		warningCount += o.cleanUp(sources, retentionHold, written)
 	}
 
 	if len(retentionHold) > 0 {

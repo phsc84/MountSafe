@@ -79,3 +79,73 @@ func TestReadFactsSkipsWhatItCannotParse(t *testing.T) {
 		t.Fatal("a log that cannot be read is an error")
 	}
 }
+
+// A verification of the set's own data comes before the result of its run; a
+// result that says nothing about the set never hides one that does.
+func TestReadFactsTellsVerificationsApart(t *testing.T) {
+	t.Parallel()
+	read := func(facts ...logging.Fact) map[string]logging.Fact {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "run.log")
+		log, err := logging.NewLogger(path, "info")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range facts {
+			log.Fact(f)
+		}
+		log.Close()
+		got, err := logging.ReadFacts(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Verify
+	}
+	run := logging.Fact{Kind: logging.FactBackup, Result: logging.ResultOK}
+	ok := logging.Fact{Kind: logging.FactVerify, Result: logging.ResultOK, Set: "A"}
+	failed := logging.Fact{Kind: logging.FactVerify, Result: logging.ResultFailed, Set: "A"}
+	unreadable := logging.Fact{Kind: logging.FactVerify, Result: logging.ResultFailed, Set: "A", Unreadable: true}
+	whole := logging.Fact{Kind: logging.FactVerify, Result: logging.ResultOK, Set: "A", Whole: true}
+	for name, tc := range map[string]struct {
+		facts             []logging.Fact
+		result            string
+		ownData, unusable bool
+	}{
+		"right after the backup": {[]logging.Fact{ok, run}, logging.ResultOK, true, false},
+		"of a run that crashed":  {[]logging.Fact{whole}, logging.ResultOK, false, false},
+		"by hand":                {[]logging.Fact{ok, run, ok}, logging.ResultOK, false, false},
+		"out of reach later":     {[]logging.Fact{run, ok, unreadable}, logging.ResultOK, false, false},
+		"damaged before":         {[]logging.Fact{run, failed, unreadable}, logging.ResultFailed, false, false},
+		"only out of reach":      {[]logging.Fact{run, unreadable}, logging.ResultFailed, false, true},
+		"read again":             {[]logging.Fact{run, unreadable, ok}, logging.ResultOK, false, false},
+	} {
+		if got := read(tc.facts...)["A"]; got.Result != tc.result || got.OwnData != tc.ownData || got.Unreadable != tc.unusable {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+// The time of a verification is that of its fact: the line has the local
+// time, which a change of the time zone moves, without the fraction.
+func TestTheTimeOfAVerificationIsItsOwn(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "run.log")
+	log, err := logging.NewLogger(path, "info")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 10, 25, 0, 30, 0, 123456789, time.UTC)
+	log.Fact(logging.Fact{Kind: logging.FactVerify, Result: logging.ResultOK, Set: "A", At: at})
+	log.Fact(logging.Fact{Kind: logging.FactVerify, Result: logging.ResultOK, Set: "B"})
+	log.Close()
+	facts, err := logging.ReadFacts(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := facts.Verify["A"].Time; !got.Equal(at) {
+		t.Errorf("with a time of its own: %v", got)
+	}
+	if got := facts.Verify["B"].Time; time.Since(got) > time.Minute {
+		t.Errorf("as up to 2.3: %v", got)
+	}
+}

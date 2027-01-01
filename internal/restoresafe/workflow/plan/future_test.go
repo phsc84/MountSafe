@@ -72,7 +72,7 @@ func TestRetentionKeepsChainsDatedInTheFuture(t *testing.T) {
 	future := planInfo("ZZZ999", 0, planNow.Add(2*24*time.Hour), 1000, "current")
 	all := append([]catalog.SetInfo{future}, infos...)
 
-	removed, err := Retention(docs, all, 2, 0, planNow)
+	removed, err := Retention(docs, all, Rules{Keep: 2, Now: planNow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,14 +84,14 @@ func TestRetentionKeepsChainsDatedInTheFuture(t *testing.T) {
 
 	// A differential in the future keeps its chain, outside the ranking.
 	diff := planInfo("AAA001", 2, planNow.Add(3*24*time.Hour), 100, "current")
-	removed, _ = Retention(docs, append([]catalog.SetInfo{diff}, infos...), 2, 0, planNow)
+	removed, _ = Retention(docs, append([]catalog.SetInfo{diff}, infos...), Rules{Keep: 2, Now: planNow})
 	if got := names(removed["Docs"]); len(got) != 0 {
 		t.Fatalf("removed %v, want nothing", got)
 	}
 
 	// 23 hours ahead ranks as usual: the newest, so BBB002 goes too.
 	soon := planInfo("ZZZ999", 0, planNow.Add(23*time.Hour), 1000, "current")
-	removed, _ = Retention(docs, append([]catalog.SetInfo{soon}, infos...), 2, 0, planNow)
+	removed, _ = Retention(docs, append([]catalog.SetInfo{soon}, infos...), Rules{Keep: 2, Now: planNow})
 	if got := names(removed["Docs"]); len(got) != 4 || slices.ContainsFunc(got, func(n string) bool { return strings.Contains(n, "ZZZ999") }) {
 		t.Fatalf("removed %v, want AAA001 and BBB002", got)
 	}

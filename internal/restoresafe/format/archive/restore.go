@@ -18,6 +18,7 @@ import (
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/manifest"
 	"github.com/phsc84/mountsafe/internal/restoresafe/fsx"
 	"github.com/phsc84/mountsafe/internal/restoresafe/problem"
+	"github.com/phsc84/mountsafe/internal/restoresafe/security/cryptox"
 )
 
 // Restorer restores (or verifies) one restore point: the target manifest plus
@@ -146,11 +147,11 @@ func (r *Restorer) ExtractSection(tarStream io.Reader, decide Decide) error {
 			return r.checkZeroTail(counted)
 		}
 		if err != nil {
-			return problem.Errorf("The backup data can't be read: %w.", err).WithRemedy("Use an unmodified backup created by RestoreSafe.")
+			return malformed(problem.Errorf("The backup data can't be read: %w.", err).WithRemedy("Use an unmodified backup created by RestoreSafe."))
 		}
 		name := listedName(hdr.Name)
 		if hdr.Typeflag != tar.TypeReg {
-			return problem.Errorf("The backup data holds %s as something other than a file (type %q).", problem.Path(name), hdr.Typeflag).WithRemedy("Use an unmodified backup created by RestoreSafe.")
+			return malformed(problem.Errorf("The backup data holds %s as something other than a file (type %q).", problem.Path(name), hdr.Typeflag).WithRemedy("Use an unmodified backup created by RestoreSafe."))
 		}
 		entry, action, err := decide(name)
 		if err != nil {
@@ -169,19 +170,26 @@ func (r *Restorer) ExtractSection(tarStream io.Reader, decide Decide) error {
 			return problem.Errorf("Internal error: the file list has no entry for %s.", problem.Path(name))
 		}
 		if r.done[entry.Path] {
-			return problem.Errorf("The backup holds %s twice.", problem.Path(entry.Path)).WithRemedy("Use an unmodified backup created by RestoreSafe.")
+			return malformed(problem.Errorf("The backup holds %s twice.", problem.Path(entry.Path)).WithRemedy("Use an unmodified backup created by RestoreSafe."))
 		}
 		if err := checkOffset(entry, name, start); err != nil {
 			return err
 		}
 		if hdr.Size != entry.Size {
-			return problem.Errorf("%s has %d bytes in the backup, but %d in the backup's file list.", problem.Path(entry.Path), hdr.Size, entry.Size).WithRemedy("Use an unmodified backup created by RestoreSafe.")
+			return malformed(problem.Errorf("%s has %d bytes in the backup, but %d in the backup's file list.", problem.Path(entry.Path), hdr.Size, entry.Size).WithRemedy("Use an unmodified backup created by RestoreSafe."))
 		}
 		if err := r.extractFile(tr, entry); err != nil {
 			return err
 		}
 		r.done[entry.Path] = true
 	}
+}
+
+// malformed returns e, about content that decrypted well but doesn't have the
+// form RestoreSafe writes, as an error that means damage: a fault in the
+// memory of the PC that made the backup is enough for it.
+func malformed(e *problem.Error) error {
+	return e.WithCause(errors.Join(cryptox.ErrMalformed, e.Err))
 }
 
 // listedName returns the name of a TAR entry as the manifest has it. They
@@ -205,7 +213,7 @@ func checkOffset(e *manifest.Entry, name string, start int64) error {
 	if e == nil || e.Offset == nil || *e.Offset == start {
 		return nil
 	}
-	return problem.Errorf("%s starts at byte %d of the backup data, but at byte %d by the backup's file list.", problem.Path(name), start, *e.Offset).WithRemedy("Use an unmodified backup created by RestoreSafe.")
+	return malformed(problem.Errorf("%s starts at byte %d of the backup data, but at byte %d by the backup's file list.", problem.Path(name), start, *e.Offset).WithRemedy("Use an unmodified backup created by RestoreSafe."))
 }
 
 // checkZeroTail reads the rest of a data section after the end-of-archive
@@ -215,7 +223,7 @@ func (r *Restorer) checkZeroTail(rest io.Reader) error {
 		n, err := rest.Read(r.buf)
 		for _, b := range r.buf[:n] {
 			if b != 0 {
-				return problem.New("The backup data goes on after its end.").WithRemedy("Use an unmodified backup created by RestoreSafe.")
+				return malformed(problem.New("The backup data goes on after its end.").WithRemedy("Use an unmodified backup created by RestoreSafe."))
 			}
 		}
 		if errors.Is(err, io.EOF) {
@@ -323,7 +331,7 @@ func (r *Restorer) finishMetadata(p string, e *manifest.Entry, timesErr error) {
 
 func (r *Restorer) checkHash(e *manifest.Entry, sum []byte) error {
 	if hex.EncodeToString(sum) != e.Hash {
-		return problem.Errorf("The content of %s doesn't match its checksum.", problem.Path(e.Path)).WithRemedy("The backup is damaged; use another backup.")
+		return problem.Errorf("The content of %s doesn't match its checksum.", problem.Path(e.Path)).WithRemedy("The backup is damaged; use another backup.").WithCause(cryptox.ErrCorrupted)
 	}
 	return nil
 }
@@ -346,7 +354,7 @@ func (r *Restorer) Finish() error {
 	}
 	if len(missing) > 0 {
 		r.failures = missing
-		return problem.Errorf("%d file(s) of the backup's file list are missing in its data, the first is %s.", len(missing), problem.Path(missing[0])).WithRemedy("The backup is damaged or incomplete; use another backup.")
+		return problem.Errorf("%d file(s) of the backup's file list are missing in its data, the first is %s.", len(missing), problem.Path(missing[0])).WithRemedy("The backup is damaged or incomplete; use another backup.").WithCause(cryptox.ErrCorrupted)
 	}
 	if r.verifyOnly {
 		return nil

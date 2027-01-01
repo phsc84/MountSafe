@@ -31,7 +31,7 @@ func TestRetentionFailsWhenTheDriveIsGone(t *testing.T) {
 	t.Cleanup(func() { testHookBeforeRemoval = nil })
 
 	log, logPath := fileLogger(t)
-	err := applyRetentionPolicy(root, nil, 1, 0, docsSources(), nil, log)
+	err := applyRetentionPolicy(root, knownSets{}, 1, 0, docsSources(), nil, log)
 	log.Close()
 	if err == nil || !strings.Contains(err.Error(), "can't be deleted") {
 		t.Errorf("the cleanup must fail, got %v", err)
@@ -76,7 +76,7 @@ func TestRetentionGoesOnAfterACrash(t *testing.T) {
 			t.Errorf("%s: complete %v, %v", info.Entry, info.Complete(), info.Err)
 		}
 	}
-	if err := applyRetentionPolicy(env.dir, nil, 1, 0, docsSources(), nil, nil); err != nil {
+	if err := applyRetentionPolicy(env.dir, knownSets{}, 1, 0, docsSources(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range surplusParts {

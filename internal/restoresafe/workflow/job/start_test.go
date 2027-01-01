@@ -2,6 +2,7 @@ package job
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -117,5 +118,42 @@ func TestOpenSelectionReleasesTheLockOnError(t *testing.T) {
 
 	if _, err := OpenSelection(context.Background(), &interacttest.Script{}, fx.Config(), filepath.Join(t.TempDir(), "missing"), nil); err == nil {
 		t.Fatal("expected a backup directory that doesn't exist to be refused")
+	}
+}
+
+// A selection that fails gives the lock back.
+func TestOpenSelectionThatFails(t *testing.T) {
+	t.Parallel()
+	fx := testutil.NewBackupFixture(t, []byte("start-pw"))
+	gone := fx.Entry
+	gone.Date = "2001-01-01"
+	if sel, err := OpenSelection(context.Background(), interacttest.Starting(string(fx.Password)), fx.Config(), fx.BackupDir, []naming.BackupEntry{gone}); err == nil {
+		t.Fatalf("a set that isn't there was selected: %+v", sel)
+	}
+	lock, err := fsx.AcquireBackupLock(fx.BackupDir)
+	if err != nil {
+		t.Fatalf("the lock must be released: %v", err)
+	}
+	// The lock is this process's own, which Lock takes for one left behind
+	// and waits for; the user cancels that.
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := OpenSelection(cancelled, interacttest.Starting(string(fx.Password)), fx.Config(), fx.BackupDir, []naming.BackupEntry{fx.Entry}); !errors.Is(err, context.Canceled) {
+		t.Errorf("a selection while a backup holds the lock: %v", err)
+	}
+	lock.Release()
+}
+
+// Without a log, the operation goes on with a warning.
+func TestOpenSelectionWithoutALog(t *testing.T) {
+	fx := testutil.NewBackupFixture(t, []byte("start-pw"))
+	t.Setenv("TMP", filepath.Join(t.TempDir(), "gone"))
+	sel, err := OpenSelection(context.Background(), interacttest.Starting(string(fx.Password)), fx.Config(), fx.BackupDir, []naming.BackupEntry{fx.Entry})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sel.Close()
+	if sel.Warnings != 1 {
+		t.Errorf("%d warnings without a log, want 1", sel.Warnings)
 	}
 }

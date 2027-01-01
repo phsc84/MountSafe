@@ -169,15 +169,21 @@ func assignSourceBackupNames(sources []Source) {
 	fillMissingBackupNames(sources)
 }
 
-// groupSourcesByBasename maps each unique base directory name, in lower case, to the indices of valid (non-error, non-skipped) sources that share it.
+// groupSourcesByBasename maps each base directory name, in lower case, to the indices of the sources that share it.
 // Windows takes "[Data]_…" and "[data]_…" as the same file, so names that differ only in case are the same name.
+// A source that can't be backed up now, such as one on a drive that isn't connected, counts too: the other would
+// lose its alias, and with it its backups, until it is back (2.4.0 SF-106). Repeated sources and whole drives,
+// which get no backup, don't count.
 func groupSourcesByBasename(sources []Source) map[string][]int {
 	grouped := make(map[string][]int)
+	unusable := make(map[string]bool) // by path
 	for i, source := range sources {
-		if source.Err != nil || source.Skip {
+		base := naming.DirectoryBaseName(source.Resolved)
+		if source.Skip || base == string(filepath.Separator) || (source.Err != nil && unusable[source.normalizedPath]) {
 			continue
 		}
-		key := strings.ToLower(naming.DirectoryBaseName(source.Resolved))
+		unusable[source.normalizedPath] = source.Err != nil
+		key := strings.ToLower(base)
 		grouped[key] = append(grouped[key], i)
 	}
 	return grouped
@@ -185,7 +191,7 @@ func groupSourcesByBasename(sources []Source) map[string][]int {
 
 // assignNamesByGroup assigns BackupNames from the grouped index map.
 // Unique base names are used directly; duplicate base names get a path-alias suffix.
-// Alias collisions mark both sources with an error.
+// Alias collisions mark both sources with an error, unless they have one.
 func assignNamesByGroup(sources []Source, grouped map[string][]int) {
 	for _, indices := range grouped {
 		if len(indices) == 1 {
@@ -203,8 +209,11 @@ func assignNamesByGroup(sources []Source, grouped map[string][]int) {
 				ownerPath := sources[ownerIndex].Resolved
 				currentPath := sources[index].Resolved
 				err := problem.Errorf("%s and %s would both be backed up as %s.", problem.Path(ownerPath), problem.Path(currentPath), backupName).WithRemedy("Rename one of the two folders.")
-				sources[ownerIndex].Err = err
-				sources[index].Err = err
+				for _, s := range []*Source{&sources[ownerIndex], &sources[index]} {
+					if s.Err == nil {
+						s.Err = err
+					}
+				}
 				continue
 			}
 
@@ -213,28 +222,23 @@ func assignNamesByGroup(sources []Source, grouped map[string][]int) {
 	}
 }
 
-// fillMissingBackupNames names the sources that aren't backed up: a duplicate
-// like the source it repeats, one with an error after its directory.
+// fillMissingBackupNames names the sources without a backup of their own: one
+// that repeats another like that one, a whole drive after itself.
 func fillMissingBackupNames(sources []Source) {
 	nameByPath := make(map[string]string)
-	for i := range sources {
-		if sources[i].Err != nil || sources[i].Skip {
-			continue
+	for _, s := range sources {
+		if s.BackupName != "" {
+			nameByPath[s.normalizedPath] = s.BackupName
 		}
-		nameByPath[sources[i].normalizedPath] = sources[i].BackupName
 	}
-
 	for i := range sources {
-		if sources[i].BackupName != "" {
-			continue
+		s := &sources[i]
+		if s.BackupName == "" {
+			s.BackupName = nameByPath[s.normalizedPath]
 		}
-		if sources[i].Skip {
-			if name, exists := nameByPath[sources[i].normalizedPath]; exists {
-				sources[i].BackupName = name
-				continue
-			}
+		if s.BackupName == "" {
+			s.BackupName = naming.DirectoryBaseName(s.Resolved)
 		}
-		sources[i].BackupName = naming.DirectoryBaseName(sources[i].Resolved)
 	}
 }
 

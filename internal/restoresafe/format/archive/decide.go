@@ -38,7 +38,7 @@ func CheckBaseReferences(target, base *manifest.Manifest) error {
 		}
 		b, ok := byPath[e.Path]
 		if !ok || b.Type != manifest.TypeFile || b.Size != e.Size || b.Hash != e.Hash || !b.HasContentInSet() || b.Void {
-			return problem.Errorf("The differential takes %s from its full backup, which doesn't hold it as it should.", problem.Path(e.Path)).WithRemedy("The backup is damaged; use another backup.")
+			return malformed(problem.Errorf("The differential takes %s from its full backup, which doesn't hold it as it should.", problem.Path(e.Path)).WithRemedy("The backup is damaged; use another backup."))
 		}
 	}
 	return nil
@@ -88,7 +88,7 @@ func DecideOwn(m *manifest.Manifest) Decide {
 		case ok && e.Void:
 			return nil, ActionSkip, nil
 		default:
-			return nil, ActionSkip, problem.Errorf("The backup data holds %s, which isn't in the backup's file list.", problem.Path(name)).WithRemedy("Use an unmodified backup created by RestoreSafe.")
+			return nil, ActionSkip, malformed(problem.Errorf("The backup data holds %s, which isn't in the backup's file list.", problem.Path(name)).WithRemedy("Use an unmodified backup created by RestoreSafe."))
 		}
 	}
 }

@@ -288,6 +288,18 @@ func TestResultCardOfAVerification(t *testing.T) {
 	if c := ResultCardOf(m.Current()); c == nil || c.Tone != ToneError || c.Title != "Damage found in the backup of today, 09:12" {
 		t.Fatalf("damaged %+v", c)
 	}
+
+	// The drive went away: that is no damage.
+	m = &flow.Machine{}
+	m.Start(flow.OpVerify)
+	m.Current().What = "today, 09:12"
+	m.VerifyPlanShown(interact.VerifyPlan{Sets: []interact.SetPlan{{Set: docs}}})
+	m.Confirmed(planNow)
+	gone := logging.RunFacts{Verify: map[string]logging.Fact{docs.String(): {Result: logging.ResultFailed, Unreadable: true}}}
+	m.Done(flow.End{Err: errors.New("The network drive isn't available."), Facts: gone}, planNow.Add(time.Minute))
+	if c := ResultCardOf(m.Current()); c == nil || c.Tone != ToneError || strings.Contains(c.Title, "Damage") {
+		t.Fatalf("out of reach %+v", c)
+	}
 }
 
 func TestResultCardPointsToOtherProblems(t *testing.T) {
