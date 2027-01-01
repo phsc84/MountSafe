@@ -73,7 +73,7 @@ func Run(ctx context.Context, u interact.UI, cfg *config.Config, exeDir string, 
 	}
 	defer masters.Zero()
 
-	op := &operation{selected: sel.Selected, inventory: sel.Inventory, backupDir: backupDir, restorePath: restorePath, logPath: sel.LogPath, masters: masters, log: sel.Log}
+	op := &operation{selected: sel.Selected, inventory: sel.Inventory, verifications: sel.Verifications, backupDir: backupDir, restorePath: restorePath, logPath: sel.LogPath, masters: masters, log: sel.Log}
 	op.fat32 = strings.EqualFold(destinationFileSystem(restorePath), "FAT32")
 	return op.run(ctx, u, sel.Warnings)
 }
@@ -84,6 +84,7 @@ type operation struct {
 	// selected are the sets to restore; inventory is the backup directory's,
 	// where the full backup of a differential is found.
 	selected, inventory []catalog.SetInfo
+	verifications       *job.Verifications
 	backupDir           string
 	// restorePath is the destination; every set is restored into a folder
 	// of its name inside it.
@@ -198,6 +199,8 @@ func (o *operation) restoreEntry(ctx context.Context, rep interact.ProgressRepor
 		}
 		refused = err != nil
 		return err
+	}, OnBaseError: func(err error) {
+		o.verifications.RecordDamage(o.log, *base, baseSet.Header, err)
 	}}
 	m, noMetadata, err := restorepoint.Restore(ctx, set, baseSet, master, workDir, out)
 	stopReport()
@@ -207,6 +210,7 @@ func (o *operation) restoreEntry(ctx context.Context, rep interact.ProgressRepor
 		return 0, err
 	}
 	if err != nil {
+		o.verifications.RecordDamage(o.log, entry, set.Header, err)
 		// A cancel is the user's choice, not a failure.
 		incomplete := o.log.Error
 		if ctx.Err() != nil {

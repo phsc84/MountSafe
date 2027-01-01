@@ -62,9 +62,9 @@ func run(args []string) error {
 		return err
 	}
 	switch {
-	case *latest && flags.NArg() == 0:
+	case *latest && !*check && flags.NArg() == 0:
 		return s.latest()
-	case *check && flags.NArg() == 0:
+	case *check && !*latest && flags.NArg() == 0:
 		want, _, err := s.fetch(*from, s.Commit)
 		if err != nil {
 			return err

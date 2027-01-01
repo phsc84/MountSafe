@@ -12,6 +12,7 @@ import (
 	"github.com/phsc84/mountsafe/internal/restoresafe/format/naming"
 	"github.com/phsc84/mountsafe/internal/restoresafe/logging"
 	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/interact"
+	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/job"
 	"github.com/phsc84/mountsafe/internal/restoresafe/workflow/plan"
 )
 
@@ -219,13 +220,8 @@ type RunLog struct {
 func (s *Snapshot) readFacts() {
 	s.Facts = make(map[naming.BackupID]logging.RunFacts)
 	s.SetFacts = make(map[string]logging.Fact)
-	s.Verified = make(map[string]logging.Fact)
-	nonces := make(map[string]string)
-	for _, info := range s.Sets {
-		if info.Header != nil {
-			nonces[info.Entry.String()] = info.Header.FactNonce()
-		}
-	}
+	verified := job.NewVerifications(s.Sets)
+	s.Verified = verified.Newest
 	s.Logs = nil
 	entries, err := os.ReadDir(s.BackupDir)
 	if err != nil {
@@ -248,34 +244,41 @@ func (s *Snapshot) readFacts() {
 		}
 		s.Facts[runID] = facts
 		for set, fact := range facts.Sets {
-			if belongs(fact, nonces) {
+			if verified.Belongs(fact) {
 				s.SetFacts[set] = fact
 			}
 		}
-		for set, fact := range facts.Verify {
-			if !belongs(fact, nonces) {
-				continue
-			}
-			if known, ok := s.Verified[set]; !ok || fact.Time.After(known.Time) {
-				s.Verified[set] = fact
-			}
-		}
+		verified.Add(runID, facts)
 	}
+	verified.Mark(s.Sets)
 	slices.SortFunc(s.Logs, func(a, b RunLog) int { return b.Modified.Compare(a.Modified) })
 }
 
-// belongs reports whether fact is about the set of its name that is in the
-// backup directory now (GUI spec 11.4): a fact with a nonce only if the set
-// has that nonce, so a differential deleted by hand doesn't lend its result
-// to the next one, which gets its number; a fact without one (logs of 2.2
-// and earlier) by its name. nonces maps the names of the sets to their
-// FactNonce.
-func belongs(fact logging.Fact, nonces map[string]string) bool {
-	if fact.Nonce == "" {
-		return true
+// Verification returns the newest verification result that says something
+// about the whole restore point of e, and false without one. A differential
+// needs its full backup: when that is damaged, so is the restore point, unless
+// a later verification read both; and a verification right after the backup,
+// which read only the differential's own data, counts with one of the full
+// backup.
+func (s *Snapshot) Verification(e naming.BackupEntry) (logging.Fact, bool) {
+	fact, ok := s.Verified[e.String()]
+	if !e.IsDiff() || ok && fact.Result == logging.ResultFailed {
+		return fact, ok
 	}
-	nonce, ok := nonces[fact.Set]
-	return !ok || nonce == fact.Nonce
+	var base logging.Fact
+	for _, info := range s.Sets {
+		if !info.Entry.IsDiff() && info.Entry.ChainKey() == e.ChainKey() {
+			base = s.Verified[info.Entry.String()]
+		}
+	}
+	whole := ok && !fact.OwnData
+	switch {
+	case base.Result == logging.ResultFailed && !(whole && fact.Time.After(base.Time)):
+		return base, true
+	case whole || ok && base.Result == logging.ResultOK:
+		return fact, true
+	}
+	return logging.Fact{}, false
 }
 
 // LogOf returns the log of the run runID, or nil.

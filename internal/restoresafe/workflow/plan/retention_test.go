@@ -44,7 +44,7 @@ func TestRetentionKeepsNewestChainsAndDifferentials(t *testing.T) {
 	t.Parallel()
 	infos := chainsOf(3, 2)
 
-	removed, err := Retention(docs, infos, 2, 1, time.Now())
+	removed, err := Retention(docs, infos, Rules{Keep: 2, KeepDiffs: 1, Now: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,15 +65,15 @@ func TestRetentionRemovesNothingWhenDisabledOrForOtherDirectories(t *testing.T) 
 	t.Parallel()
 	infos := chainsOf(3, 1)
 
-	if removed, err := Retention(docs, infos, 0, 0, time.Now()); err != nil || removed != nil {
+	if removed, err := Retention(docs, infos, Rules{Now: time.Now()}); err != nil || removed != nil {
 		t.Fatalf("disabled: %v, %v", removed, err)
 	}
 	failing := []Source{{Resolved: "C:/src/Docs", BackupName: "Docs", Err: errors.New("missing")}}
-	if removed, err := Retention(failing, infos, 1, 0, time.Now()); err != nil || len(removed) != 0 {
+	if removed, err := Retention(failing, infos, Rules{Keep: 1, Now: time.Now()}); err != nil || len(removed) != 0 {
 		t.Fatalf("source with error: %v, %v", removed, err)
 	}
 	other := []Source{{Resolved: "C:/src/Pictures", BackupName: "Pictures"}}
-	if removed, err := Retention(other, infos, 1, 0, time.Now()); err != nil || len(removed) != 0 {
+	if removed, err := Retention(other, infos, Rules{Keep: 1, Now: time.Now()}); err != nil || len(removed) != 0 {
 		t.Fatalf("other directory: %v, %v", removed, err)
 	}
 }
@@ -83,14 +83,14 @@ func TestRetentionStopsAtAnUnreadableSet(t *testing.T) {
 	unreadable := catalog.SetInfo{Entry: naming.BackupEntry{DirectoryName: "Docs", ChainID: "ZZZ009", Date: "2026-09-01"}, Err: errors.New("header checksum mismatch")}
 	infos := append(chainsOf(3, 0), unreadable)
 
-	_, err := Retention(docs, infos, 1, 0, time.Now())
+	_, err := Retention(docs, infos, Rules{Keep: 1, Now: time.Now()})
 	var target *UnreadableSetError
 	if !errors.As(err, &target) || target.Set.Entry.ChainID != "ZZZ009" {
 		t.Fatalf("expected UnreadableSetError for ZZZ009, got %v", err)
 	}
 	// An incomplete set is no reason to stop: it is kept, or goes with its chain.
 	incomplete := catalog.SetInfo{Entry: unreadable.Entry, Err: &container.ErrIncomplete{}}
-	if _, err := Retention(docs, append(chainsOf(3, 0), incomplete), 1, 0, time.Now()); err != nil {
+	if _, err := Retention(docs, append(chainsOf(3, 0), incomplete), Rules{Keep: 1, Now: time.Now()}); err != nil {
 		t.Fatalf("incomplete set: %v", err)
 	}
 }
@@ -150,7 +150,7 @@ func TestRetentionDeletesAChainsFullBackupLast(t *testing.T) {
 	unfinished := catalog.SetInfo{Entry: naming.BackupEntry{DirectoryName: "Docs", ChainID: "OLD000", Date: diff2.Entry.Date, DiffNumber: 3}, Err: &container.ErrIncomplete{}}
 	infos := append(chainsOf(2, 0), full, diff2, diff1, unfinished)
 
-	removed, err := Retention(docs, infos, 2, 0, planNow)
+	removed, err := Retention(docs, infos, Rules{Keep: 2, Now: planNow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestRetentionKeepsWhatThisRunWrote(t *testing.T) {
 	ahead := []catalog.SetInfo{at("AHEAD2", 6*time.Hour), at("AHEAD1", 5*time.Hour)}
 	written := at("WRITTN", 0)
 
-	removed, err := Retention(docs, append(slices.Clone(ahead), written), 2, 0, planNow, written.Entry)
+	removed, err := Retention(docs, append(slices.Clone(ahead), written), Rules{Keep: 2, Now: planNow, Written: []naming.BackupEntry{written.Entry}})
 	if err != nil {
 		t.Fatal(err)
 	}

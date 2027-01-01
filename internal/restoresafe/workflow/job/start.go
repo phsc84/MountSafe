@@ -19,8 +19,10 @@ type Selection struct {
 	// Inventory is the backup directory's, where the full backup of a
 	// differential is found; Selected are the chosen sets, in order.
 	Inventory, Selected []catalog.SetInfo
-	LogPath             string
-	Log                 *logging.Logger
+	// Verifications are the results known of the sets in Inventory.
+	Verifications *Verifications
+	LogPath       string
+	Log           *logging.Logger
 	// Warnings counts the warnings so far: a log without its file, and the
 	// lock issue once AddLockIssue has added it.
 	Warnings int
@@ -49,9 +51,15 @@ func OpenSelection(ctx context.Context, u interact.UI, cfg *config.Config, backu
 		return nil, err
 	}
 
+	verifications, err := ReadVerifications(backupDir, infos)
+	if err != nil {
+		lock.Release()
+		return nil, err
+	}
+
 	first := selected[0].Header
 	logPath := naming.LogFileName(backupDir, first.Date, naming.BackupID(first.RunID))
-	s := &Selection{Inventory: infos, Selected: selected, LogPath: logPath, lock: lock, lockIssue: lockIssue, u: u}
+	s := &Selection{Inventory: infos, Selected: selected, Verifications: verifications, LogPath: logPath, lock: lock, lockIssue: lockIssue, u: u}
 	s.Log = OpenLogger(cfg, logPath, u)
 	if s.Log.HasFile() {
 		u.LogStarted(logPath, s.Log.LivePath())

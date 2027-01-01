@@ -321,7 +321,7 @@ func verifyFoundDamage(r *flow.Run) bool {
 		return false
 	}
 	for _, s := range r.Verify.Sets {
-		if v, ok := r.Facts.Verify[s.Set.String()]; ok && v.Result == logging.ResultFailed {
+		if v, ok := r.Facts.Verify[s.Set.String()]; ok && v.Result == logging.ResultFailed && !v.Unreadable {
 			return true
 		}
 	}

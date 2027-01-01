@@ -55,7 +55,23 @@ type Fact struct {
 	Seconds int64 `json:"seconds,omitempty"`
 	// Error is the reason of a failure.
 	Error string `json:"error,omitempty"`
-	// Time is when the fact was written, from the log line.
+	// Unreadable is set when a verification failed because the set couldn't
+	// be read, as when a network drive was gone: that says nothing about the
+	// set (since 2.4).
+	Unreadable bool `json:"unreadable,omitempty"`
+	// Whole is set for a verification of a differential that read its full
+	// backup too (since 2.4).
+	Whole bool `json:"whole,omitempty"`
+	// At is when a verification ended, in UTC (since 2.4). It is later than
+	// the results of the set known before, also after a clock that was ahead
+	// was corrected.
+	At time.Time `json:"at,omitzero"`
+	// OwnData is set for a verification right after the backup
+	// (verify_after_backup), which reads the set's own data and not the full
+	// backup of a differential. The log tells by its order: only then does a
+	// result that isn't Whole come before that of the run.
+	OwnData bool `json:"-"`
+	// Time is At, or when the fact was written, from the log line.
 	Time time.Time `json:"-"`
 }
 
@@ -89,7 +105,8 @@ type RunFacts struct {
 	Backup *Fact
 	// Sets holds what the backup run wrote per backup set name.
 	Sets map[string]Fact
-	// Verify holds the newest verification result per backup set name.
+	// Verify holds the newest verification result per backup set name; one
+	// that is Unreadable only without another.
 	Verify map[string]Fact
 	// Cleanup is what retention removed after the backup run, nil when it
 	// did not run (cancelled, verification failed, or retention disabled).
@@ -137,7 +154,8 @@ func ReadFacts(path string) (RunFacts, error) {
 		case FactDelete:
 			facts.Delete = &fact
 		case FactVerify:
-			if fact.Set != "" {
+			fact.OwnData = facts.Backup == nil && !fact.Whole
+			if _, known := facts.Verify[fact.Set]; fact.Set != "" && !(known && fact.Unreadable) {
 				facts.Verify[fact.Set] = fact
 			}
 		case FactRestore:
@@ -157,5 +175,8 @@ func parseFact(line string) (Fact, bool) {
 		return Fact{}, false
 	}
 	fact.Time = l.Time
+	if !fact.At.IsZero() {
+		fact.Time = fact.At
+	}
 	return fact, true
 }

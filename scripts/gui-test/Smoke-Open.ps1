@@ -213,7 +213,10 @@ try {
   $dlg = Wait-Until { Dialog } 30 "the password dialog"
   [U]::PostMessage($dlg, 0x0111, [IntPtr]470, [IntPtr]::Zero) | Out-Null
   Wait-Until { -not (Dialog) -and (Find-Control $main Open -Enabled) } 20 "the end of the opening" | Out-Null
-  Check (-not (Find-Control $main Progress)) "Cancel ends the opening, and the bar is gone"
+  # The window hides the bar a moment after it enables Open.
+  $gone = $false
+  try { $gone = Wait-Until { -not (Find-Control $main Progress) } 5 "the bar to go" } catch { }
+  Check $gone "Cancel ends the opening, and the bar is gone"
 
   # The other folder; the window is closed while the backup is open.
   $other = 0; while (@(Get-ListRows $list)[$other] -notlike "*Pictures*") { $other++ }

@@ -235,6 +235,23 @@ func TestRestorePageSelection(t *testing.T) {
 	}
 }
 
+// A differential verified right after its backup, without its full backup,
+// isn't called verified unless the full backup is (SF-108).
+func TestStatusOfADifferentialWhoseOwnDataWasVerified(t *testing.T) {
+	t.Parallel()
+	_, s, sc := restorePageOf(t, scenario.Protected)
+	full := s.Sets[0].Entry
+	diff := full
+	diff.DiffNumber = 1
+	own := logging.Fact{Result: logging.ResultOK, Time: sc.Now, OwnData: true}
+	for result, want := range map[string]string{"": "Complete", logging.ResultOK: "Verified " + When(sc.Now, sc.Now), logging.ResultFailed: "Damaged"} {
+		s.Verified = map[string]logging.Fact{diff.String(): own, full.String(): {Result: result, Time: sc.Now.Add(-time.Hour)}}
+		if got := contentStatus(s, diff, nil, sc.Now).Text; got != want {
+			t.Errorf("full backup %q: %q, want %q", result, got, want)
+		}
+	}
+}
+
 // BK-8: while a verification runs, the list tells the verified sets, the one
 // being read and the open ones apart, and a verified set stays so afterwards.
 func TestRestorePageShowsTheRunningVerification(t *testing.T) {

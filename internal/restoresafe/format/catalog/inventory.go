@@ -69,6 +69,9 @@ type SetInfo struct {
 	Trailer   container.Trailer
 	// Err is set when the set is incomplete or invalid; Header is nil then.
 	Err error
+	// VerifyFailed is set when the newest verification of the set found an
+	// error. Inventory doesn't know; job.Verifications reads it from the logs.
+	VerifyFailed bool
 }
 
 // Complete reports whether the set passed every structural check.

@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -79,5 +80,52 @@ func TestResolveSourcesRefusesNamesOfNoBackup(t *testing.T) {
 	}
 	if s := ResolveSources(both[:1], dir, "")[0]; s.Err != nil {
 		t.Error(s.Err)
+	}
+}
+
+// A folder keeps its backup name while another one of the same name is on a
+// drive that isn't connected: it lost its alias until 2.4.0, so the pages
+// showed it as never backed up (SF-106).
+func TestResolveSourcesKeepsTheAliasWhileTheOtherFolderIsGone(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	here, there := filepath.Join(root, "here", "Data"), filepath.Join(root, "there", "data")
+	for _, dir := range []string{here, there} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	with := ResolveSources([]string{here, there}, root, "")
+	if err := os.Remove(there); err != nil {
+		t.Fatal(err)
+	}
+	// The missing folder is configured twice: it is no collision with itself.
+	without := ResolveSources([]string{here, there, there}, root, "")
+	if without[0].Err != nil || without[1].Err == nil || strings.Contains(without[1].Err.Error(), "would both") {
+		t.Fatalf("errors: %v, %v", without[0].Err, without[1].Err)
+	}
+	for i, want := range []string{with[0].BackupName, with[1].BackupName, with[1].BackupName} {
+		if without[i].BackupName != want {
+			t.Errorf("source %d is called %q while the folder is gone, %q with it", i, without[i].BackupName, want)
+		}
+	}
+}
+
+// Whole drives have no name to share, and a missing folder keeps saying that
+// it is missing when its name also collides.
+func TestResolveSourcesNamesSourcesWithErrors(t *testing.T) {
+	t.Parallel()
+	drives := ResolveSources([]string{`C:\`, `\\?\C:\`}, t.TempDir(), "")
+	for _, s := range drives {
+		if s.Err == nil || strings.Contains(s.BackupName, "__from__") {
+			t.Errorf("%s is called %q, error %v", s.Resolved, s.BackupName, s.Err)
+		}
+	}
+
+	missing := errors.New("the folder doesn't exist")
+	sources := []Source{{Resolved: `C:\parent\Docs`}, {Resolved: `C:\parent\Docs`, Err: missing}}
+	assignNamesByGroup(sources, map[string][]int{"docs": {0, 1}})
+	if sources[0].Err == nil || sources[1].Err != missing {
+		t.Errorf("errors: %v, %v", sources[0].Err, sources[1].Err)
 	}
 }

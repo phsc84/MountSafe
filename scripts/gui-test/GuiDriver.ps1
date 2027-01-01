@@ -193,11 +193,21 @@ function Select-ListItem($list, [int]$index = 0) {
 # them: "<first column>; <Header>: <value>; ...", e.g. "Docs; Type: DIFF 2;
 # Why: ..."; some Windows versions, the CI runner's among them, separate the
 # columns with ", ". The header is a child of its own, so the rows are counted with
-# LVM_GETITEMCOUNT.
+# LVM_GETITEMCOUNT. The window can fill the list anew meanwhile: a row that was
+# counted is then gone ("Value does not fall within the expected range"), so
+# the list is read again, for up to 2 s.
 function Get-ListRows($list) {
-  $n = [int][U]::SendMessage($list, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)
-  $acc = [Acc]::Of($list)
-  for ($i = 1; $i -le $n; $i++) { "$($acc.accName($i)); $($acc.accDescription($i))" }
+  for ($try = 1; ; $try++) {
+    $n = [int][U]::SendMessage($list, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero)
+    $acc = [Acc]::Of($list)
+    try {
+      $rows = @(for ($i = 1; $i -le $n; $i++) { "$($acc.accName($i)); $($acc.accDescription($i))" })
+      return $rows
+    } catch {
+      if ($try -ge 20) { throw }
+      Start-Sleep -Milliseconds 100
+    }
+  }
 }
 
 # Labels returns the texts of the visible labels of $parent.
@@ -315,20 +325,21 @@ function Test-Overlaps([IntPtr]$parent, [string]$where) {
 }
 
 # Save-StableShot saves a shot as Save-Shot does, once the window has
-# finished painting (SPEC-test 6): the mouse is parked in the
-# screen's corner, so no control shows its hover state; focus outlines and
-# access-key underlines are hidden and the frame is drawn inactive, as
-# both depend on timing and on keys pressed before (R2); the window and its
+# finished painting (SPEC-test 6): focus outlines and access-key underlines
+# are hidden and the frame is drawn inactive, as both depend on timing and
+# on keys pressed before (R2); the window and its
 # children are repainted; then shots are taken 100 ms apart until two in a
 # row are equal. Owner-drawn buttons can be missing from a shot taken while
 # they still paint. After five tries the shot is kept but marked unstable
 # (<name>.unstable next to it), which the comparison reports as such. The
 # file name gets the window's DPI, as the shot IDs of the comparison have
 # it (plan-1@144.png), so that masks given in DIP scale to it.
-function Save-StableShot($hwnd, [string]$path) {
+# -ParkMouse also moves the user's mouse to the screen's corner, so that no
+# control shows its hover state. Only the comparison of two builds needs that.
+function Save-StableShot($hwnd, [string]$path, [switch]$ParkMouse) {
   # The ID names the DPI the window is drawn at: plan-1@144.png.
   $path = [IO.Path]::ChangeExtension($path, $null).TrimEnd(".") + "@$([U]::GetDpiForWindow($hwnd)).png"
-  [U]::SetCursorPos(0, 0) | Out-Null
+  if ($ParkMouse) { [U]::SetCursorPos(0, 0) | Out-Null }
   # WM_NCACTIVATE: paint the title bar inactive; the window stays active.
   [U]::SendMessage($hwnd, 0x0086, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
   try {

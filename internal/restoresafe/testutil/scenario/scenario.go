@@ -275,10 +275,11 @@ func (b *builder) truncateSet(entry naming.BackupEntry) {
 }
 
 // missingDrive returns the root of a drive letter that does not exist, e.g.
-// "Q:\". It skips the test when every letter is in use.
+// "F:\". It skips the test when every letter is in use. It looks from D on,
+// because drive.Map takes letters from Z down, for tests that run meanwhile.
 func missingDrive(t testing.TB) string {
 	t.Helper()
-	for letter := 'Z'; letter >= 'D'; letter-- {
+	for letter := 'D'; letter <= 'Z'; letter++ {
 		root := string(letter) + `:\`
 		if _, err := os.Stat(root); err != nil {
 			return root

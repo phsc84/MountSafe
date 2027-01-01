@@ -26,7 +26,7 @@ func contentStatus(s *health.Snapshot, e naming.BackupEntry, r *flow.Run, now ti
 		}
 		return Status{Text: statusVerifying, Tone: ToneNeutral}
 	}
-	verified, hasVerify := s.Verified[e.String()]
+	verified, hasVerify := s.Verification(e)
 	// The result of this run counts until the page has read it from the log.
 	fresh := state == verifyDone && (!hasVerify || verified.Time.Before(r.Started.Truncate(time.Second)))
 	unread := s.SetFacts[e.String()].Unread()

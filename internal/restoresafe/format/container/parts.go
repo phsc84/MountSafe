@@ -24,7 +24,7 @@ func newPartsReader(paths []string) (*partsReader, error) {
 	for i, p := range paths {
 		fi, err := os.Stat(p)
 		if err != nil {
-			return nil, problem.Errorf("The backup file %s can't be read: %w.", problem.Path(p), err).WithRemedy("Check that the file exists and that you may read it.")
+			return nil, problem.Errorf("The backup file %s can't be read: %w.", problem.Path(p), err).WithRemedy("Check that the file exists and that you may read it.").WithCause(partCause(err))
 		}
 		r.starts[i] = r.size
 		r.size += fi.Size()
@@ -50,12 +50,12 @@ func (r *partsReader) ReadAt(p []byte, off int64) (int, error) {
 		if err != nil {
 			return total, err
 		}
-		n, err := f.ReadAt(p, off-r.starts[idx])
+		n, err := readPart(f, p, off-r.starts[idx])
 		total += n
 		off += int64(n)
 		p = p[n:]
 		if err != nil && err != io.EOF {
-			return total, problem.Errorf("The backup file %s can't be read: %w.", problem.Path(r.paths[idx]), err).WithRemedy("Check the drive or the network connection, then try again.")
+			return total, problem.Errorf("The backup file %s can't be read: %w.", problem.Path(r.paths[idx]), err).WithRemedy("Check the drive or the network connection, then try again.").WithCause(partCause(err))
 		}
 		if n == 0 && err == io.EOF {
 			// The part is shorter than when it was measured.
@@ -64,6 +64,9 @@ func (r *partsReader) ReadAt(p []byte, off int64) (int, error) {
 	}
 	return total, nil
 }
+
+// readPart reads from a part file; tests replace it to see a drive fail.
+var readPart = (*os.File).ReadAt
 
 func (r *partsReader) file(idx int) (*os.File, error) {
 	if r.openIdx == idx && r.open != nil {
@@ -75,7 +78,7 @@ func (r *partsReader) file(idx int) (*os.File, error) {
 	}
 	f, err := os.Open(r.paths[idx])
 	if err != nil {
-		return nil, problem.Errorf("The backup file %s can't be opened: %w.", problem.Path(r.paths[idx]), err).WithRemedy("Check that the file exists and that you may read it.")
+		return nil, problem.Errorf("The backup file %s can't be opened: %w.", problem.Path(r.paths[idx]), err).WithRemedy("Check that the file exists and that you may read it.").WithCause(partCause(err))
 	}
 	r.open = f
 	r.openIdx = idx
