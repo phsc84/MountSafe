@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2027-01-01: everything for 1.0 is done; only its release is left |
+| Status | 2027-01-01: 1.0.0 is released. What comes next is its move into RestoreSafe 2.5.0 (SF-94 to SF-97 there); what daily use shows is fixed before |
 | Goal | A separate program opens a RestoreSafe backup as a read-only drive in Windows Explorer |
 | Specification | [SPEC-mountsafe.md](SPEC-mountsafe.md), cited as "spec" |
 
