@@ -4,7 +4,7 @@ The rules of the project. They are those of [RestoreSafe](https://github.com/phs
 
 ## 1. Branches and pull requests
 
-- Work on a branch, one for each item of [PLAN.md](PLAN.md) or small group of them. Until version 1.0 it goes into `main` with a pull request.
+- Work on a branch, one for each item of [PLAN.md](PLAN.md) or small group of them. It goes into `main` with a pull request.
 - Merge with a merge commit, and only when every check is green. Before pushing: `go tool ci fast`.
 
 ## 2. Commits

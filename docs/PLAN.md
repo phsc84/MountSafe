@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2026-12-29: built; the owner tests passed; quality level 3 |
+| Status | 2027-01-01: everything for 1.0 is done; only its release is left |
 | Goal | A separate program opens a RestoreSafe backup as a read-only drive in Windows Explorer |
 | Specification | [SPEC-mountsafe.md](SPEC-mountsafe.md), cited as "spec" |
 
@@ -12,7 +12,7 @@
 |---|---|---|---|
 | MT-17 | **A lost click in the window test:** on the PC, 2 of about 190 simulated clicks on **Open** had no effect, though the button was enabled. The cause is unknown; perhaps somebody used the PC meanwhile. The review of 2026-12-29 found no way for the program to drop a click: **Open** is enabled only when nothing stands against opening. The test doesn't repeat the click, so that it shows if it happens again | Developer | Watch |
 
-Next free ID: MT-27.
+Next free ID: MT-28.
 
 # Decisions of the owner
 
@@ -51,4 +51,5 @@ Next free ID: MT-27.
 | MT-12 | The copy is that of RestoreSafe 2.4.0. With it, the driver of the window test reads a list again that the window fills anew meanwhile |
 | MT-25 | The window test looked for the progress bar at the moment **Open** was enabled after **Cancel**; the window hides the bar just after that. The test waits for it now |
 | MT-26 | `sync -check -latest` only looked for a newer release and ignored `-check` without a word. It is refused now, as the test asks; the test passed before only because the copy was of no release |
+| MT-27 | safekit 1.2.0: the bar between the two lists moves without flicker |
 | MT-18 | Decided against in round 1: **Show in Explorer** through a separate `explorer.exe`. It opens another window each time, while Windows itself shows the one that is there. The hang it would rule out needs a crash in that very moment |

@@ -1,6 +1,6 @@
 {
-  "commit": "96f94dd",
-  "date": "2026-12-29",
+  "commit": "27022ce",
+  "date": "2027-01-01",
   "checks": {
     "deadcode": [],
     "gofmt": [],
@@ -11,7 +11,7 @@
   },
   "size": {
     "files": 45,
-    "functions": 257,
+    "functions": 260,
     "over": []
   },
   "coverage": {
@@ -24,8 +24,8 @@
       "reached": 195
     },
     "internal/gui": {
-      "statements": 1118,
-      "reached": 770
+      "statements": 1122,
+      "reached": 771
     },
     "internal/opening": {
       "statements": 161,
@@ -36,16 +36,16 @@
       "reached": 470
     },
     "internal/restoresafe/format/archive": {
-      "statements": 760,
-      "reached": 704
+      "statements": 768,
+      "reached": 714
     },
     "internal/restoresafe/format/catalog": {
       "statements": 170,
       "reached": 160
     },
     "internal/restoresafe/format/container": {
-      "statements": 432,
-      "reached": 416
+      "statements": 436,
+      "reached": 421
     },
     "internal/restoresafe/format/manifest": {
       "statements": 203,
@@ -68,20 +68,20 @@
       "reached": 217
     },
     "internal/restoresafe/gui/view": {
-      "statements": 1841,
-      "reached": 1716
+      "statements": 1857,
+      "reached": 1732
     },
     "internal/restoresafe/logging": {
-      "statements": 107,
-      "reached": 101
+      "statements": 110,
+      "reached": 104
     },
     "internal/restoresafe/problem": {
       "statements": 114,
       "reached": 114
     },
     "internal/restoresafe/security/cryptox": {
-      "statements": 122,
-      "reached": 115
+      "statements": 129,
+      "reached": 124
     },
     "internal/restoresafe/security/password": {
       "statements": 98,
@@ -108,7 +108,7 @@
       "reached": 0
     },
     "internal/restoresafe/testutil/inventory": {
-      "statements": 11,
+      "statements": 28,
       "reached": 0
     },
     "internal/restoresafe/testutil/scenario": {
@@ -116,12 +116,12 @@
       "reached": 0
     },
     "internal/restoresafe/workflow/backup": {
-      "statements": 806,
-      "reached": 778
+      "statements": 868,
+      "reached": 838
     },
     "internal/restoresafe/workflow/health": {
-      "statements": 345,
-      "reached": 332
+      "statements": 353,
+      "reached": 340
     },
     "internal/restoresafe/workflow/interact": {
       "statements": 41,
@@ -132,24 +132,24 @@
       "reached": 55
     },
     "internal/restoresafe/workflow/job": {
-      "statements": 285,
-      "reached": 263
+      "statements": 366,
+      "reached": 343
     },
     "internal/restoresafe/workflow/keycheck": {
       "statements": 25,
       "reached": 25
     },
     "internal/restoresafe/workflow/plan": {
-      "statements": 338,
-      "reached": 323
+      "statements": 346,
+      "reached": 332
     },
     "internal/restoresafe/workflow/restore": {
-      "statements": 226,
-      "reached": 217
+      "statements": 228,
+      "reached": 219
     },
     "internal/restoresafe/workflow/restorepoint": {
-      "statements": 129,
-      "reached": 118
+      "statements": 132,
+      "reached": 122
     },
     "internal/restoresafe/workflow/unlock": {
       "statements": 130,
@@ -181,7 +181,7 @@
     },
     "tools/sync": {
       "statements": 265,
-      "reached": 222
+      "reached": 221
     }
   },
   "profiles": [
@@ -223,18 +223,19 @@
       "source": "9309d49fa944734c",
       "total": 108,
       "tried": 108,
-      "killed": 105,
+      "killed": 104,
       "survived": [
         "file.go:124 file.checkWhole: return nil for the error f.differs()",
         "file.go:44 file.ReadAt: off >= f.size with >",
-        "file.go:95 file.open: f.header+r.n+f.size > f.data.Size() with >="
+        "file.go:95 file.open: f.header+r.n+f.size > f.data.Size() with >=",
+        "tree.go:79 New: winfsp.Fold(winfsp.NameOf(n.children[i])) < winfsp.Fold(winfsp.Name... with <="
       ]
     },
     "internal/winfsp": {
       "source": "8f234dde02eaf7f8",
-      "total": 183,
+      "total": 186,
       "tried": 150,
-      "killed": 124,
+      "killed": 125,
       "survived": [
         "callbacks.go:124 openNode: info.NormalizedName != nil && size <= info.NormalizedNameSize with ||",
         "callbacks.go:124 openNode: not (info.NormalizedName != nil)",
@@ -258,7 +259,6 @@
         "mount.go:86 Mount: without d.pin.Unpin() (no test gets there)",
         "mount.go:87 Mount: return nil for the error fmt.Errorf(\"WinFsp can't create the drive: %w\", windows.NTStatus(st... (no test gets there)",
         "mount.go:92 Mount: not (uint32(status) == statusObjectNameTaken) (no test gets there)",
-        "mount.go:93 Mount: return nil for the error ErrLetterTaken (no test gets there)",
         "mount.go:95 Mount: return nil for the error fmt.Errorf(\"the drive letter %s can't be used: %w\", letter, windows... (no test gets there)",
         "mount.go:98 Mount: without d.release() (no test gets there)",
         "mount.go:99 Mount: return nil for the error fmt.Errorf(\"WinFsp can't start the drive: %w\", windows.NTStatus(sta... (no test gets there)"

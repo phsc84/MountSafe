@@ -12,10 +12,11 @@ Opens a backup made by [RestoreSafe](https://github.com/phsc84/RestoreSafe) as a
 
 ## Use
 
-1. Start `MountSafe.exe`. If RestoreSafe's `config.yaml` is in the same folder, MountSafe takes the backup directory from it. Otherwise choose it with **Browse…**.
-2. Choose a backup. If you don't need all of its folders, remove the ticks of the others, or use **Deselect all** and tick the ones you need.
-3. Click **Open** and unlock the backup as in RestoreSafe. Explorer shows the drive.
-4. When you are done, click **Close backup** or close the window. The drive disappears.
+1. [Download](https://github.com/phsc84/MountSafe/releases) the newest version, extract it to any folder and start `MountSafe.exe`. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**: MountSafe isn't signed with a paid certificate.
+2. If RestoreSafe's `config.yaml` is in the same folder, MountSafe takes the backup directory from it. Otherwise choose it with **Browse…**.
+3. Choose a backup. If you don't need all of its folders, remove the ticks of the others, or use **Deselect all** and tick the ones you need.
+4. Click **Open** and unlock the backup as in RestoreSafe. Explorer shows the drive.
+5. When you are done, click **Close backup** or close the window. The drive disappears.
 
 MountSafe lists files that aren't on the drive because the backup couldn't read them, and files that are older than the backup.
 
